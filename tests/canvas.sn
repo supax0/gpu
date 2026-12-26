@@ -1,0 +1,321 @@
+// The 2D renderer: how draws are joined, what is written for the card, the atlas, and the triangles. The order of
+// what is written is in src/canvas/gpu_painter and src/canvas/canvas_shaders, the number of points on an arc in
+// NanoVG 1430 (curveDivs), and the rest is worked out from the shapes.
+import std.panicking;
+import std.num.f32;
+import std.fs.read_file;
+import graphics.color;
+import graphics.image;
+import graphics.path;
+import graphics.rectangle;
+import text_layout.digits;
+import text_layout.lines;
+import text_layout.font_collection;
+import gpu;
+import gpu.canvas.skyline;
+import gpu.canvas.atlas;
+import gpu.canvas.tessellator;
+import gpu.canvas.batches;
+import gpu.canvas.canvas_shaders;
+
+def close_to(a: f32, b: f32): bool { return abs_f32(a - b) < 0.001; }
+
+def accepted<t>(outcome: result t, gpu_error): t {
+    match outcome with
+    | ok(value) -> { return value; }
+    | err(error) -> { panic(error.message(message_language.english())); };
+}
+
+def new_frame(width: f32, height: f32, scale: f32): gpu_painter {
+    let painter: mutable gpu_painter = new_gpu_painter();
+    painter.begin_frame(width, height, scale);
+    return painter;
+}
+
+def square(side: f32): path {
+    let path: mutable path = new_path();
+    path.move_to(0.0, 0.0);
+    path.line_to(side, 0.0);
+    path.line_to(side, side);
+    path.line_to(0.0, side);
+    path.close();
+    return path;
+}
+
+def red(): color { return color_from_hex(0xFF0000); }
+
+def area_of_triangles(mesh: &mesh): f32 {
+    let total: mutable f32 = 0.0;
+    for i in 0..mesh.index_count() / 3 {
+        let a: path_vertex = mesh.vertex(mesh.index(i * 3));
+        let b: path_vertex = mesh.vertex(mesh.index(i * 3 + 1));
+        let c: path_vertex = mesh.vertex(mesh.index(i * 3 + 2));
+        let double: f32 = (b.x() - a.x()) * (c.y() - a.y()) - (c.x() - a.x()) * (b.y() - a.y());
+        total := total + abs_f32(double) / 2.0;
+    }
+    return total;
+}
+
+@@test
+def rectangles_are_one_draw(): unit {
+    let painter: mutable gpu_painter = new_frame(400.0, 300.0, 1.0);
+    let place: rectangle = new_rectangle(20.0, 20.0, 100.0, 60.0);
+    painter.draw_shadow(&place, 8.0, 12.0, 4.0, color_from_argb(0x40000000), false);
+    painter.fill_rectangle(&place, 8.0, red());
+    painter.stroke_rectangle(&place, 8.0, 1.0, color_from_hex(0x000000));
+    let sunset: gradient = linear_gradient(0.0, 0.0, 100.0, 0.0).stop(0.0, red()).stop(1.0, transparent());
+    painter.fill_rectangle_with_gradient(&place, 0.0, &sunset);
+    // A small path goes through a mask, so it joins the rectangles.
+    painter.fill_path(&square(40.0), 200.0, 50.0, red());
+    assert(painter.draw_count() == 1);
+}
+
+@@test
+def what_is_not_seen_is_not_drawn(): unit {
+    let painter: mutable gpu_painter = new_frame(400.0, 300.0, 1.0);
+    painter.fill_rectangle(&new_rectangle(500.0, 20.0, 100.0, 60.0), 0.0, red());
+    painter.fill_rectangle(&new_rectangle(20.0, 20.0, 100.0, 60.0), 0.0, transparent());
+    painter.push_clip(&new_rectangle(0.0, 0.0, 50.0, 50.0));
+    painter.fill_path(&square(300.0), 60.0, 0.0, red());
+    painter.pop_clip();
+    assert(painter.draw_count() == 0);
+}
+
+@@test
+def large_paths(): unit {
+    let painter: mutable gpu_painter = new_frame(400.0, 400.0, 1.0);
+    // A convex path is one draw for its body and its edge.
+    painter.fill_path(&square(300.0), 10.0, 10.0, red());
+    assert(painter.draw_count() == 1);
+    // Any other takes three: counting in the stencil, the edge, and the cover.
+    let star: mutable path = new_path();
+    star.move_to(150.0, 0.0);
+    star.line_to(240.0, 290.0);
+    star.line_to(0.0, 110.0);
+    star.line_to(300.0, 110.0);
+    star.line_to(60.0, 290.0);
+    star.close();
+    painter.fill_path(&star, 0.0, 0.0, red());
+    assert(painter.draw_count() == 4);
+}
+
+@@test
+def a_clip_by_stencil(): unit {
+    let painter: mutable gpu_painter = new_frame(400.0, 400.0, 1.0);
+    // Counting and keeping the bit, then the rectangle, then clearing the bit.
+    painter.push_path_clip(&square(100.0), 0.0, 0.0);
+    assert(painter.draw_count() == 2);
+    painter.fill_rectangle(&new_rectangle(0.0, 0.0, 50.0, 50.0), 0.0, red());
+    painter.pop_clip();
+    assert(painter.draw_count() == 4);
+}
+
+@@test
+def bytes_of_a_rectangle(): unit {
+    let painter: mutable gpu_painter = new_frame(200.0, 100.0, 2.0);
+    painter.fill_rectangle(&new_rectangle(10.0, 10.0, 50.0, 20.0), 4.0, color_from_hex(0x112233));
+    let bytes: &vector u8 = painter.recorder().rectangle_data();
+    assert(length(*bytes) == rectangle_bytes && rectangle_bytes == 132);
+    // The box in pixels, then its corners, then its kind.
+    assert(read_float32(bytes, 0) == 20.0 && read_float32(bytes, 4) == 20.0);
+    assert(read_float32(bytes, 8) == 120.0 && read_float32(bytes, 12) == 60.0);
+    assert(read_float32(bytes, 16) == 8.0 && read_float32(bytes, 28) == 8.0 && read_float32(bytes, 32) == 0.0);
+    // The transform changes nothing, and its scale is 1.
+    assert(read_float32(bytes, 64) == 1.0 && read_float32(bytes, 68) == 0.0 && read_float32(bytes, 76) == 1.0);
+    assert(read_float32(bytes, 92) == 1.0);
+    // The clip is the whole frame, and the color is red, green, blue and alpha.
+    assert(read_float32(bytes, 104) == 400.0 && read_float32(bytes, 108) == 200.0);
+    assert((*bytes)[128] == 0x11 && (*bytes)[129] == 0x22 && (*bytes)[130] == 0x33 && (*bytes)[131] == 0xFF);
+}
+
+@@test
+def uniforms_of_paths(): unit {
+    let painter: mutable gpu_painter = new_frame(200.0, 200.0, 2.0);
+    let sunset: gradient = linear_gradient(5.0, 0.0, 105.0, 0.0).stop(0.0, red()).stop(1.0, transparent());
+    painter.fill_path_with_gradient(&square(150.0), 0.0, 0.0, &sunset);
+    assert(painter.recorder().uniform_count() == 1);
+    let bytes: &vector u8 = painter.recorder().uniforms_at(0);
+    assert(length(*bytes) == path_uniform_bytes && path_uniform_bytes == 112);
+    // The view: 2 over the width and 2 over the height.
+    assert(close_to(read_float32(bytes, 0), 0.005) && read_float32(bytes, 8) == 0.0);
+    assert(read_float32(bytes, 24) == 400.0);
+    // A linear gradient, and half a unit for each pixel.
+    assert(read_float32(bytes, 52) == 1.0 && read_float32(bytes, 64) == 0.5 && read_float32(bytes, 76) == 0.5);
+    assert(read_float32(bytes, 96) == 5.0 && read_float32(bytes, 104) == 105.0);
+    // A second path with the same uniforms adds none.
+    painter.fill_path_with_gradient(&square(150.0), 20.0, 20.0, &sunset);
+    assert(painter.recorder().uniform_count() == 1);
+}
+
+@@test
+def a_frame_is_drawn(): unit {
+    let device: mutable device = accepted(open_device(new_device_options().backend(backend_kind.silent())));
+    let target: texture = accepted(device.create_texture(&new_texture_options(400, 300, texture_format.rgba8()).render_target()));
+    let painter: mutable gpu_painter = new_frame(400.0, 300.0, 1.0);
+    let place: rectangle = new_rectangle(20.0, 20.0, 100.0, 60.0);
+    painter.fill_rectangle(&place, 0.0, red());
+    painter.push_layer(&place, 0.5);
+    painter.fill_rectangle(&place, 0.0, red());
+    painter.fill_rectangle(&place, 4.0, red());
+    painter.pop_layer();
+    let picture: image = image_from_pixels(9, pixels(81));
+    painter.draw_nine_patch(&picture, 3, 3, 3, 3, &new_rectangle(200.0, 100.0, 90.0, 90.0), 1.0);
+
+    // The layer is one draw in a pass of its own, and the frame three: what was before it, then the layer with its
+    // opacity, then the nine pieces from the atlas.
+    let statistics: frame_statistics = accepted(painter.end_frame(&mutable device, &target.target()));
+    assert(statistics.passes() == 2 && statistics.draws() == 4);
+    assert(statistics.rectangles() == 13 && statistics.triangles() == 0);
+
+    // A target of another size than the frame is refused.
+    let small: texture = accepted(device.create_texture(&new_texture_options(40, 30, texture_format.rgba8()).render_target()));
+    painter.begin_frame(400.0, 300.0, 1.0);
+    assert(match painter.end_frame(&mutable device, &small.target()) with | ok(_) -> false | err(_) -> true);
+}
+
+def pixels(count: int): vector u32 {
+    let made: mutable vector u32 = [];
+    for _index in 0..count { append(made, 0xFF336699); }
+    return made;
+}
+
+@@test
+def text_is_one_draw(): unit {
+    let fonts: mutable font_collection = new_font_collection();
+    match read_bytes("tests/fixtures/IBMPlexSansArabic-Regular.ttf") with
+    | ok(bytes) -> { assert(fonts.add_font(bytes)); }
+    | err(_) -> { panic("the font file cannot be read"); };
+    let lines: text_lines = layout_text(
+        &mutable fonts, &code_points_of(&"سلام عليكم ورحمة الله"), &new_text_options(24.0)
+    );
+    let painter: mutable gpu_painter = new_frame(400.0, 100.0, 1.0);
+    let text: mutable text_painter = new_text_painter();
+    painter.fill_rectangle(&new_rectangle(0.0, 0.0, 400.0, 100.0), 0.0, color_from_hex(0xFFFFFF));
+    text.draw_lines(&mutable painter, &fonts, &lines, 10.0, 10.0, 24.0, red());
+    text.draw_lines(&mutable painter, &fonts, &lines, 10.0, 50.0, 24.0, color_from_hex(0x000000));
+    assert(painter.draw_count() == 1);
+    assert(length(*painter.recorder().rectangle_data()) > rectangle_bytes * 20);
+}
+
+@@test
+def a_gradient_as_pixels(): unit {
+    let ramp: vector u8 = linear_gradient(0.0, 0.0, 1.0, 0.0)
+        .stop(0.0, color_from_hex(0x000000))
+        .stop(1.0, color_from_hex(0xFFFFFF))
+        .ramp();
+    assert(length(ramp) == 1024 && ramp[0] == 0 && ramp[3] == 255 && ramp[1020] == 255);
+    assert(ramp[128 * 4] == 128 && ramp[128 * 4 + 3] == 255);
+    // Colors are multiplied by their alpha.
+    let clear_ramp: vector u8 = radial_gradient(0.0, 0.0, 1.0).stop(0.0, color_from_argb(0x80FF0000)).ramp();
+    assert(clear_ramp[0] == 128 && clear_ramp[1] == 0 && clear_ramp[3] == 128);
+}
+
+@@test
+def skyline_of_the_atlas(): unit {
+    let skyline: mutable skyline = new_skyline(10);
+    for ((width, height), (left, top)) in [
+        ((6, 4), (0, 0)), ((4, 2), (6, 0)), ((4, 3), (6, 2)), ((10, 5), (0, 5))
+    ] {
+        match skyline.take(width, height) with
+        | some((x, y)) -> { assert(x == left && y == top); }
+        | none -> { panic("no room for what fits in the skyline"); };
+    }
+    assert(match skyline.take(1, 1) with | some(_) -> false | none -> true);
+}
+
+def put_a_full_one(atlas: &mutable atlas): atlas_place {
+    match atlas.insert(4, 4, &zero_bytes(16)) with
+    | some(place) -> { return place; }
+    | none -> { panic("no room in the atlas"); };
+}
+
+@@test
+def the_atlas_evicts_the_old(): unit {
+    // One page of four plots, and each image fills a plot.
+    let atlas: mutable atlas = new_atlas(8, 4, 1, 1);
+    let first: atlas_place = put_a_full_one(&mutable atlas);
+    let second: atlas_place = put_a_full_one(&mutable atlas);
+    let third: atlas_place = put_a_full_one(&mutable atlas);
+    let fourth: atlas_place = put_a_full_one(&mutable atlas);
+    assert(second.x() == 4 && second.y() == 0 && third.x() == 0 && third.y() == 4);
+
+    atlas.begin_frame();
+    for place in [first, third, fourth] { atlas.touch(&place); }
+    let fifth: atlas_place = put_a_full_one(&mutable atlas);
+    assert(atlas.page_count() == 1 && fifth.x() == 4 && fifth.y() == 0);
+    assert(!atlas.holds(&second) && atlas.holds(&first) && atlas.holds(&fifth));
+
+    // All of them are used in this frame, so a page is added. It goes after 120 frames without use.
+    let sixth: atlas_place = put_a_full_one(&mutable atlas);
+    assert(atlas.page_count() == 2 && sixth.page() == 1);
+    for _index in 0..119 { atlas.begin_frame(); }
+    assert(atlas.page_count() == 2);
+    atlas.begin_frame();
+    assert(atlas.page_count() == 1 && !atlas.holds(&sixth) && atlas.holds(&first));
+}
+
+@@test
+def changes_of_the_atlas(): unit {
+    let atlas: mutable atlas = new_atlas(8, 4, 1, 1);
+    assert(match atlas.insert(5, 1, &zero_bytes(5)) with | some(_) -> false | none -> true);
+    assert(match atlas.insert(2, 2, &[1, 2, 3, 4]) with | some(_) -> true | none -> false);
+    let changes: vector atlas_upload = atlas.take_uploads();
+    assert(length(changes) == 1 && changes[0].width() == 2 && changes[0].height() == 2);
+    assert((*changes[0].bytes())[0] == 1 && (*changes[0].bytes())[3] == 4);
+    assert(length(atlas.take_uploads()) == 0);
+    // For a new device the whole plot is written.
+    atlas.mark_all();
+    let whole: vector atlas_upload = atlas.take_uploads();
+    assert(length(whole) == 1 && whole[0].width() == 4 && (*whole[0].bytes())[4] == 3);
+}
+
+@@test
+def triangles_of_fills(): unit {
+    let outlines: vector contour = contours_of(&square(10.0), &identity());
+    let hard: filled_path = fill_triangles(&outlines, false);
+    assert(hard.is_convex() && hard.body().vertex_count() == 4 && hard.body().index_count() == 6);
+    assert(close_to(area_of_triangles(hard.body()), 100.0) && hard.edge().index_count() == 0);
+
+    // The edge is half a pixel to each side: 9 by 9 inside, and 11 by 11 outside.
+    let soft: filled_path = fill_triangles(&outlines, true);
+    assert(close_to(area_of_triangles(soft.body()), 81.0) && close_to(area_of_triangles(soft.edge()), 40.0));
+    assert(soft.edge().vertex(0).coverage() == 1.0 && soft.edge().vertex(1).coverage() == 0.0);
+}
+
+@@test
+def triangles_of_lines(): unit {
+    // acos(2 / 2.25) * 2 = 0.9518, and 3.1416 / 0.9518 = 3.3, so four points. Never less than two.
+    assert(half_circle_points(2.0) == 4 && half_circle_points(0.01) == 2);
+    let line: mutable path = new_path();
+    line.move_to(0.0, 0.0);
+    line.line_to(100.0, 0.0);
+    let mesh: mesh = stroke_triangles(&contours_of(&line, &identity()), 4.0);
+    // A line 4 wide, half a pixel to each side, and at its ends two half circles 5 across: more than 500 and less
+    // than 500 + 19.64.
+    let area: f32 = area_of_triangles(&mesh);
+    assert(area > 505.0 && area < 519.64);
+    for i in 0..mesh.vertex_count() {
+        let vertex: path_vertex = mesh.vertex(i);
+        assert(vertex.x() > -2.501 && vertex.x() < 102.501 && abs_f32(vertex.y()) < 2.501);
+    }
+}
+
+@@test
+def transforms(): unit {
+    let (x, y): (f32, f32) = translation(10.0, 20.0).after(&scaling(2.0, 3.0)).apply(1.0, 1.0);
+    assert(x == 12.0 && y == 23.0);
+    // y goes down, so a quarter of a turn takes the right to the bottom.
+    let quarter: transform = rotation(1.5707963);
+    let (x_turned, y_turned): (f32, f32) = quarter.apply(1.0, 0.0);
+    assert(close_to(x_turned, 0.0) && close_to(y_turned, 1.0) && !quarter.is_upright());
+    let combined: transform = translation(5.0, -3.0).after(&rotation(0.7)).after(&scaling(2.0, 0.5));
+    assert(close_to(combined.determinant(), 1.0));
+    match combined.inverse() with
+    | some(inverse) -> {
+        let (x, y): (f32, f32) = combined.apply(4.0, 7.0);
+        let (x_before, y_before): (f32, f32) = inverse.apply(x, y);
+        assert(close_to(x_before, 4.0) && close_to(y_before, 7.0));
+    }
+    | none -> { panic("a transform without an inverse"); };
+    assert(match scaling(0.0, 1.0).inverse() with | some(_) -> false | none -> true);
+}

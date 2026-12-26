@@ -1,0 +1,157 @@
+// What games need: matrices, the camera, frame times and sprites. The numbers are worked out from the formulas they
+// follow: glam 0.29 (mat4 733 to 1034) for the matrices, and sokol (sokol_app 2735 to 2805) for the times: at most
+// 0.1, a threshold of 0.004, and a smoothing of 0.025.
+import std.panicking;
+import std.num.f32;
+import std.num.f64;
+import graphics.color;
+import graphics.rectangle;
+import gpu;
+
+let quarter_turn: f32 = 1.5707963;
+
+def close_to(a: f32, b: f32): bool { return abs_f32(a - b) < 0.001; }
+
+def close_to64(a: f64, b: f64): bool { return abs_f64(a - b) < 0.000001; }
+
+def is_it(vector: vector4, x: f32, y: f32, z: f32, w: f32): bool {
+    let (a, b, c, d): (f32, f32, f32, f32) = vector.values();
+    return close_to(a, x) && close_to(b, y) && close_to(c, z) && close_to(d, w);
+}
+
+def accepted<t>(outcome: result t, gpu_error): t {
+    match outcome with
+    | ok(value) -> { return value; }
+    | err(error) -> { panic(error.message(message_language.english())); };
+}
+
+@@test
+def turning_in_space(): unit {
+    // Counterclockwise for one whom the axis points at.
+    assert(is_it(rotation_x_matrix(quarter_turn).apply(&direction_in_space(0.0, 1.0, 0.0)), 0.0, 0.0, 1.0, 0.0));
+    assert(is_it(rotation_y_matrix(quarter_turn).apply(&direction_in_space(0.0, 0.0, 1.0)), 1.0, 0.0, 0.0, 0.0));
+    assert(is_it(rotation_z_matrix(quarter_turn).apply(&direction_in_space(1.0, 0.0, 0.0)), 0.0, 1.0, 0.0, 0.0));
+}
+
+@@test
+def order_of_matrices(): unit {
+    let combined: matrix4 = translation_matrix(1.0, 2.0, 3.0).after(&scaling_matrix(2.0, 2.0, 2.0));
+    assert(is_it(combined.apply(&point_in_space(1.0, 1.0, 1.0)), 3.0, 4.0, 5.0, 1.0));
+    // A translation does not move a direction.
+    assert(is_it(combined.apply(&direction_in_space(1.0, 0.0, 0.0)), 2.0, 0.0, 0.0, 0.0));
+    assert(identity_matrix().after(&combined) == combined);
+}
+
+@@test
+def depth_of_a_perspective(): unit {
+    let perspective: matrix4 = perspective_matrix(quarter_turn, 2.0, 1.0, 10.0);
+    // The near side is at depth 0, and the far side at 1 after the division.
+    assert(is_it(perspective.apply(&point_in_space(0.0, 0.0, -1.0)), 0.0, 0.0, 0.0, 1.0));
+    assert(is_it(perspective.apply(&point_in_space(0.0, 0.0, -10.0)), 0.0, 0.0, 10.0, 10.0));
+    // Half the angle is 45 degrees: the top of the view at a distance of 1 is 1, and its right is 2.
+    assert(is_it(perspective.apply(&point_in_space(2.0, 1.0, -1.0)), 1.0, 1.0, 0.0, 1.0));
+}
+
+@@test
+def parallel_projection(): unit {
+    let projection: matrix4 = orthographic_matrix(0.0, 200.0, 100.0, 0.0, 0.0, 1.0);
+    assert(is_it(projection.apply(&point_in_space(0.0, 0.0, 0.0)), -1.0, 1.0, 0.0, 1.0));
+    assert(is_it(projection.apply(&point_in_space(200.0, 100.0, -1.0)), 1.0, -1.0, 1.0, 1.0));
+}
+
+@@test
+def looking_at_a_point(): unit {
+    let up: vector4 = direction_in_space(0.0, 1.0, 0.0);
+    let origin: vector4 = point_in_space(0.0, 0.0, 0.0);
+    let view: matrix4 = look_at_matrix(&point_in_space(5.0, 0.0, 0.0), &origin, &up);
+    assert(is_it(view.apply(&origin), 0.0, 0.0, -5.0, 1.0));
+    // For one who looks from the right, what is in front of the screen is on the left.
+    assert(is_it(view.apply(&point_in_space(0.0, 0.0, 1.0)), -1.0, 0.0, -5.0, 1.0));
+}
+
+@@test
+def bytes_of_a_matrix(): unit {
+    let writer: mutable byte_writer = new_byte_writer();
+    translation_matrix(7.0, 8.0, 9.0).write(&mutable writer);
+    // The last column comes last.
+    assert(writer.length() == 64 && read_float32(writer.bytes(), 0) == 1.0);
+    assert(read_float32(writer.bytes(), 48) == 7.0 && read_float32(writer.bytes(), 60) == 1.0);
+}
+
+@@test
+def the_camera_there_and_back(): unit {
+    let camera: mutable camera = new_camera(100.0, 50.0);
+    camera.set_zoom(2.0);
+    let (x_middle, y_middle): (f32, f32) = camera.to_screen(100.0, 50.0, 400.0, 300.0);
+    assert(close_to(x_middle, 200.0) && close_to(y_middle, 150.0));
+    let (x_right, y_right): (f32, f32) = camera.to_screen(110.0, 50.0, 400.0, 300.0);
+    assert(close_to(x_right, 220.0) && close_to(y_right, 150.0));
+    // The camera turns clockwise, so the world turns the other way: what was on the right goes up.
+    camera.set_rotation(quarter_turn);
+    let (x_turned, y_turned): (f32, f32) = camera.to_screen(110.0, 50.0, 400.0, 300.0);
+    assert(close_to(x_turned, 200.0) && close_to(y_turned, 130.0));
+    let (x_world, y_world): (f32, f32) = camera.to_world(x_turned, y_turned, 400.0, 300.0);
+    assert(close_to(x_world, 110.0) && close_to(y_world, 50.0));
+    camera.set_zoom(0.0);
+    assert(camera.zoom() == 2.0);
+}
+
+@@test
+def the_camera_follows(): unit {
+    let camera: mutable camera = new_camera(0.0, 0.0);
+    camera.follow(100.0, 40.0, 1.0, 1.0);
+    assert(close_to(camera.x(), 50.0) && close_to(camera.y(), 20.0));
+    // Two steps of half a second are as one of a second.
+    camera.follow(100.0, 40.0, 1.0, 0.5);
+    camera.follow(100.0, 40.0, 1.0, 0.5);
+    assert(close_to(camera.x(), 75.0) && close_to(camera.y(), 30.0));
+}
+
+@@test
+def smooth_times(): unit {
+    let clock: mutable frame_clock = new_frame_clock();
+    // The difference from 1/60 is under the threshold, so 0.025 of it is taken.
+    clock.record(0.016);
+    assert(clock.last() == 0.016 && close_to64(clock.smooth(), 0.01665));
+    // A larger difference starts again.
+    clock.record(0.05);
+    assert(clock.smooth() == 0.05 && close_to64(clock.per_second(), 20.0));
+    // A long stop counts as 0.1.
+    clock.record(5.0);
+    assert(clock.last() == 0.1 && clock.count() == 3 && close_to64(clock.elapsed(), 0.166));
+}
+
+@@test
+def fixed_steps(): unit {
+    let clock: mutable frame_clock = new_frame_clock();
+    clock.record(0.05);
+    assert(clock.steps(0.02) == 2 && close_to64(clock.step_part(0.02), 0.5));
+    assert(clock.steps(0.02) == 0);
+    clock.record(0.015);
+    assert(clock.steps(0.02) == 1 && close_to64(clock.step_part(0.02), 0.25));
+}
+
+@@test
+def sprites_in_a_row_are_one_draw(): unit {
+    let device: mutable device = accepted(open_device(new_device_options().backend(backend_kind.silent())));
+    let format: texture_format = texture_format.rgba8();
+    let target: texture = accepted(device.create_texture(&new_texture_options(64, 64, format).render_target()));
+    let painter: mutable sprite_painter = accepted(new_sprite_painter(&mutable device, format, filter.nearest()));
+    let first: int = painter.add_sheet(accepted(device.create_texture(&new_texture_options(32, 16, format))));
+    let second: int = painter.add_sheet(accepted(device.create_texture(&new_texture_options(16, 16, format))));
+    let sprite: sprite = new_sprite(10.0, 20.0, 8.0, 8.0)
+        .part(new_rectangle(16.0, 0.0, 16.0, 16.0))
+        .rotation(0.5)
+        .tint(color_from_argb(0x80FF8040));
+    painter.begin();
+    // There is no sheet 7, so nothing is drawn from it. And there are more sprites than the first buffer holds.
+    for sheet in [first, first, second, 7, first] { painter.add(sheet, &sprite); }
+    for _index in 0..2000 { painter.add(first, &sprite); }
+    assert(painter.count() == 2004 && painter.draw_count() == 3);
+    accepted(painter.prepare(&mutable device));
+
+    let options: pass_options = new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 0.0, 1.0));
+    let pass: mutable render_pass = accepted(device.begin_pass(options));
+    painter.draw(&mutable pass, &new_camera(0.0, 0.0).view(64.0, 64.0), 64.0, 64.0);
+    assert(accepted(pass.end()) == 3);
+}

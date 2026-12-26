@@ -1,0 +1,220 @@
+// Drawing and computing on a real card, without a window. Where there is no card or library, each test prints that it
+// skipped its work, and passes. The colors to expect are worked out from what they mean: full red is 255, and half
+// opacity on black is 128, with two steps of difference that cards are allowed.
+import std.panicking;
+import std.io.stdio.println;
+import graphics.color;
+import graphics.rectangle;
+import gpu;
+
+let opengl_vertices: string = «
+layout(location = 0) in vec2 place;
+layout(location = 1) in vec4 tint;
+layout(std140) uniform Move { vec4 move; };
+out vec4 v_tint;
+
+void main() {
+    v_tint = tint;
+    gl_Position = gpu_position(vec4(place + move.xy, 0.5, 1.0));
+}
+»;
+
+let opengl_pixels: string = «
+in vec4 v_tint;
+layout(location = 0) out vec4 color;
+
+void main() { color = v_tint; }
+»;
+
+let direct3d_code: string = «
+cbuffer Move : register(b0) { float4 move; };
+
+struct Varying { float4 position : SV_Position; float4 tint : TINT; };
+
+Varying vertex_main(float2 place : LOC0, float4 tint : LOC1) {
+    Varying result;
+    result.position = float4(place + move.xy, 0.5, 1.0);
+    result.tint = tint;
+    return result;
+}
+
+float4 fragment_main(Varying input) : SV_Target0 { return input.tint; }
+»;
+
+let metal_code: string = «
+#include <metal_stdlib>
+using namespace metal;
+
+struct Move { float4 move; };
+struct Corner { float2 place [[attribute(0)]]; float4 tint [[attribute(1)]]; };
+struct Varying { float4 position [[position]]; float4 tint; };
+
+vertex Varying vertex_main(Corner input [[stage_in]], constant Move& move [[buffer(0)]]) {
+    Varying result;
+    result.position = float4(input.place + move.move.xy, 0.5, 1.0);
+    result.tint = input.tint;
+    return result;
+}
+
+fragment float4 fragment_main(Varying input [[stage_in]]) { return input.tint; }
+»;
+
+let opengl_compute: string = «
+layout(local_size_x = 4) in;
+layout(std430, binding = 0) buffer Values { uint values[]; };
+
+void main() { values[gl_GlobalInvocationID.x] = values[gl_GlobalInvocationID.x] * 3u + 1u; }
+»;
+
+let direct3d_compute: string = «
+RWByteAddressBuffer values : register(u0);
+
+[numthreads(4, 1, 1)]
+void compute_main(uint3 id : SV_DispatchThreadID) {
+    values.Store(id.x * 4, values.Load(id.x * 4) * 3 + 1);
+}
+»;
+
+let metal_compute: string = «
+#include <metal_stdlib>
+using namespace metal;
+
+kernel void compute_main(device uint* values [[buffer(8)]], uint id [[thread_position_in_grid]]) {
+    values[id] = values[id] * 3 + 1;
+}
+»;
+
+def accepted<t>(outcome: result t, gpu_error): t {
+    match outcome with
+    | ok(value) -> { return value; }
+    | err(error) -> { panic(error.message(message_language.english())); };
+}
+
+// The card of this machine, or nothing after printing why.
+def card(): option device {
+    match open_device(new_device_options().allow_software()) with
+    | ok(opened) -> { return some(opened); }
+    | err(gpu_error.no_device(reason)) -> {
+        println("The test was skipped, for there is no card here:");
+        println(reason);
+    }
+    | err(error) -> { panic(error.message(message_language.english())); };
+    return none;
+}
+
+def near(bytes: &vector u8, place: int, expected: [] int): bool {
+    for i in 0..4 {
+        let difference: int = ((*bytes)[place + i] as int) - expected[i];
+        if (difference > 2 || difference < -2) { return false; };
+    }
+    return true;
+}
+
+@@test
+def a_texture_returns_as_written(): unit {
+    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
+    let pixels: mutable vector u8 = [];
+    for i in 0..3 * 2 * 4 { append(pixels, (i * 10) as u8); }
+    let texture: texture = accepted(device.create_texture_from(
+        &new_texture_options(3, 2, texture_format.rgba8()), &pixels
+    ));
+    assert(accepted(device.read_texture(&texture)) == pixels);
+    accepted(device.write_texture_part(&texture, 0, 0, 2, 1, 1, 1, &[1, 2, 3, 4]));
+    let part: vector u8 = accepted(device.read_texture_part(&texture, 0, 0, 1, 1, 2, 1));
+    let wanted: vector u8 = [160, 170, 180, 190, 1, 2, 3, 4];
+    assert(part == wanted);
+}
+
+@@test
+def the_first_row_is_the_top(): unit {
+    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
+    let format: texture_format = texture_format.rgba8();
+    let target: texture = accepted(device.create_texture(&new_texture_options(8, 8, format).render_target()));
+    let shader: shader = accepted(device.create_shader(&new_shader_options()
+        .uniforms(0, &"Move", 16)
+        .metal(&metal_code)
+        .direct3d(&direct3d_code)
+        .opengl(&opengl_vertices, &opengl_pixels)));
+    let pipeline: pipeline = accepted(device.create_pipeline(&shader, new_pipeline_options()
+        .vertex_buffer(24, false)
+        .attribute(0, vertex_format.float2(), 0)
+        .attribute(1, vertex_format.float4(), 8)
+        .color_target(format)));
+    // A red triangle that covers the upper half of the target once the uniforms move it up by a half.
+    let bytes: vector u8 = bytes_from_floats(&[
+        -1.0, -0.5, 1.0, 0.0, 0.0, 1.0, 3.0, -0.5, 1.0, 0.0, 0.0, 1.0, -1.0, 3.5, 1.0, 0.0, 0.0, 1.0
+    ]);
+    let vertices: buffer = accepted(device.create_buffer(
+        &new_buffer_options(buffer_usage.vertex(), length(bytes)), &bytes
+    ));
+    let options: pass_options = new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 1.0, 1.0));
+    let pass: mutable render_pass = accepted(device.begin_pass(options));
+    pass.set_pipeline(&pipeline);
+    pass.set_vertex_buffer(0, &vertices, 0);
+    pass.set_uniforms(0, &bytes_from_floats(&[0.0, 0.5, 0.0, 0.0]));
+    pass.draw(0, 3);
+    assert(accepted(pass.end()) == 1);
+    let picture: vector u8 = accepted(device.read_texture(&target));
+    assert(near(&picture, (1 * 8 + 1) * 4, [255, 0, 0, 255]));
+    assert(near(&picture, (6 * 8 + 1) * 4, [0, 0, 255, 255]));
+}
+
+@@test
+def the_painter_gives_the_asked_colors(): unit {
+    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
+    let target: texture = accepted(device.create_texture(&new_texture_options(64, 64, texture_format.rgba8()).render_target()));
+    let painter: mutable gpu_painter = new_gpu_painter();
+    painter.begin_frame(64.0, 64.0, 1.0);
+    let whole: rectangle = new_rectangle(0.0, 0.0, 64.0, 64.0);
+    painter.fill_rectangle(&whole, 0.0, color_from_hex(0x000000));
+    painter.fill_rectangle(&new_rectangle(0.0, 0.0, 32.0, 32.0), 0.0, color_from_hex(0xFF0000));
+    // Two rectangles overlap in a layer of half opacity: where they do, the color is the same.
+    painter.push_layer(&whole, 0.5);
+    painter.fill_rectangle(&new_rectangle(32.0, 32.0, 32.0, 32.0), 0.0, color_from_hex(0x00FF00));
+    painter.fill_rectangle(&new_rectangle(40.0, 40.0, 24.0, 24.0), 0.0, color_from_hex(0x00FF00));
+    painter.pop_layer();
+    accepted(painter.end_frame(&mutable device, &target.target()));
+    let picture: vector u8 = accepted(device.read_texture(&target));
+    assert(near(&picture, (10 * 64 + 10) * 4, [255, 0, 0, 255]));
+    assert(near(&picture, (10 * 64 + 50) * 4, [0, 0, 0, 255]));
+    assert(near(&picture, (36 * 64 + 36) * 4, [0, 128, 0, 255]));
+    assert(near(&picture, (50 * 64 + 50) * 4, [0, 128, 0, 255]));
+}
+
+@@test
+def a_shader_error_explains_itself(): unit {
+    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
+    let options: shader_options = new_shader_options()
+        .metal(&"vertex float4 vertex_main() { return missing; }")
+        .direct3d(&"float4 vertex_main() : SV_Position { return missing; }")
+        .opengl(&"void main() { gl_Position = missing; }", &"void main() {}");
+    match device.create_shader(&options) with
+    | ok(_) -> { panic("accepted a shader with an error"); }
+    | err(gpu_error.invalid_shader(_)) -> { }
+    | err(error) -> { panic(error.message(message_language.english())); };
+}
+
+@@test
+def computing_on_the_card(): unit {
+    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
+    if (!device.limits().can_compute()) {
+        println("The test was skipped, for this card does not compute.");
+        return;
+    };
+    let shader: shader = accepted(device.create_shader(&new_compute_shader_options(4, 1, 1)
+        .storage(0, false)
+        .metal(&metal_compute)
+        .direct3d(&direct3d_compute)
+        .opengl_compute(&opengl_compute)));
+    let pipeline: compute_pipeline = accepted(device.create_compute_pipeline(&shader));
+    let values: buffer = accepted(device.create_buffer(
+        &new_buffer_options(buffer_usage.storage(), 32), &bytes_from_indices32(&[0, 1, 2, 3, 4, 5, 6, 7])
+    ));
+    let pass: mutable compute_pass = accepted(device.begin_compute());
+    pass.set_pipeline(&pipeline);
+    pass.set_bindings(&new_bind_group().storage(0, &values));
+    pass.dispatch(2, 1, 1);
+    accepted(pass.end());
+    let outcome: vector u8 = accepted(device.read_buffer(&values, 0, 32));
+    for i in 0..8 { assert(read_uint32(&outcome, i * 4) == (i * 3 + 1) as u32); }
+}

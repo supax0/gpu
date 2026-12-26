@@ -1,0 +1,221 @@
+// What is refused before it reaches the driver of the card. The silent backend goes through the same checks without a
+// card. Its limits are in src/silent: textures of 8192, 256 layers, four targets, four samples, and 16384 bytes of
+// uniforms.
+import std.panicking;
+import gpu;
+
+// What the outcome holds. It panics when it was refused.
+def accepted<t>(outcome: result t, gpu_error): t {
+    match outcome with
+    | ok(value) -> { return value; }
+    | err(error) -> { panic(error.message(message_language.english())); };
+}
+
+// Why the outcome was refused. It panics when it was accepted.
+def reason_of<t>(outcome: result t, gpu_error): refusal_reason {
+    match outcome with
+    | ok(_) -> { panic("accepted what it must refuse"); }
+    | err(error) -> {
+        match error.refusal() with
+        | some(reason_of) -> { return reason_of; }
+        | none -> { panic("an error that is no refusal"); };
+    };
+}
+
+def silent_device(): device { return accepted(open_device(new_device_options().backend(backend_kind.silent()))); }
+
+def picture_shader(device: &mutable device): shader {
+    return accepted(device.create_shader(&new_shader_options()
+        .uniforms(0, &"Scene", 16)
+        .texture(0, &"picture", texture_kind.two_dimensional(), sample_type.color())));
+}
+
+def square_target(device: &mutable device, side: int): texture {
+    return accepted(device.create_texture(&new_texture_options(side, side, texture_format.rgba8()).render_target()));
+}
+
+def triangle_options(): pipeline_options {
+    return new_pipeline_options()
+        .vertex_buffer(8, false)
+        .attribute(0, vertex_format.float2(), 0)
+        .color_target(texture_format.rgba8());
+}
+
+def clearing_pass(target: &texture): pass_options {
+    return new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 0.0, 1.0));
+}
+
+@@test
+def buffer_sizes(): unit {
+    let device: mutable device = silent_device();
+    let for_vertices: buffer_usage = buffer_usage.vertex();
+    assert(reason_of(device.create_buffer(&new_buffer_options(for_vertices, 0), &[])) == refusal_reason.size());
+    assert(reason_of(device.create_buffer(&new_buffer_options(for_vertices, 4), &zero_bytes(8))) == refusal_reason.size());
+    // A fixed buffer is not written after it is made, so it needs its content.
+    assert(reason_of(device.create_buffer(&new_buffer_options(for_vertices, 4), &[])) == refusal_reason.usage());
+    let large: buffer_options = new_buffer_options(buffer_usage.uniform(), 16400);
+    assert(reason_of(device.create_buffer(&large, &zero_bytes(16400))) == refusal_reason.limit());
+}
+
+@@test
+def writing_into_buffers(): unit {
+    let device: mutable device = silent_device();
+    let fixed: buffer = accepted(device.create_buffer(
+        &new_buffer_options(buffer_usage.vertex(), 8), &zero_bytes(8)
+    ));
+    assert(reason_of(device.write_buffer(&fixed, 0, &zero_bytes(4))) == refusal_reason.usage());
+
+    let updated: buffer = accepted(device.create_buffer(
+        &new_buffer_options(buffer_usage.storage(), 8).update(update_kind.updatable()), &[]
+    ));
+    assert(reason_of(device.write_buffer(&updated, 8, &zero_bytes(4))) == refusal_reason.size());
+    assert(reason_of(device.write_buffer(&updated, 2, &zero_bytes(4))) == refusal_reason.size());
+    accepted(device.write_buffer(&updated, 4, &[9, 8, 7, 6]));
+    let bytes: vector u8 = accepted(device.read_buffer(&updated, 0, 8));
+    assert(length(bytes) == 8 && bytes[3] == 0 && bytes[4] == 9 && bytes[7] == 6);
+}
+
+@@test
+def texture_sizes_and_formats(): unit {
+    let device: mutable device = silent_device();
+    let colors: texture_format = texture_format.rgba8();
+    assert(reason_of(device.create_texture(&new_texture_options(0, 16, colors))) == refusal_reason.size());
+    assert(reason_of(device.create_texture(&new_texture_options(8193, 16, colors))) == refusal_reason.limit());
+    assert(reason_of(device.create_texture(&new_texture_options(16, 8, colors).cube())) == refusal_reason.size());
+    // All levels of a side of 16 are five: 16, 8, 4, 2 and 1.
+    assert(reason_of(device.create_texture(&new_texture_options(16, 8, colors).mip_levels(6))) == refusal_reason.size());
+    assert(reason_of(device.create_texture(&new_texture_options(16, 16, texture_format.depth32_float()))) == refusal_reason.usage());
+    // Four pixels of four bytes each.
+    let small: texture_options = new_texture_options(2, 2, colors);
+    assert(reason_of(device.create_texture_from(&small, &zero_bytes(12))) == refusal_reason.size());
+    let made: texture = accepted(device.create_texture_from(&small, &zero_bytes(16)));
+    assert(made.width() == 2 && made.mip_levels() == 1);
+}
+
+@@test
+def a_part_is_written_and_read(): unit {
+    let device: mutable device = silent_device();
+    let texture: texture = square_target(&mutable device, 4);
+    assert(reason_of(device.write_texture_part(&texture, 0, 0, 3, 3, 2, 2, &zero_bytes(16))) == refusal_reason.size());
+    accepted(device.write_texture_part(&texture, 0, 0, 2, 1, 1, 2, &[1, 2, 3, 4, 5, 6, 7, 8]));
+    let bytes: vector u8 = accepted(device.read_texture(&texture));
+    // The third column of the second and third rows: (1 * 4 + 2) * 4 = 24, and (2 * 4 + 2) * 4 = 40.
+    assert(length(bytes) == 64 && bytes[24] == 1 && bytes[27] == 4 && bytes[40] == 5);
+    assert(bytes[20] == 0 && bytes[28] == 0);
+}
+
+@@test
+def shader_slots(): unit {
+    let device: mutable device = silent_device();
+    assert(reason_of(device.create_shader(&new_shader_options().uniforms(0, &"Scene", 20))) == refusal_reason.size());
+    assert(reason_of(device.create_shader(&new_shader_options().uniforms(8, &"Scene", 16))) == refusal_reason.limit());
+    let doubled: shader_options = new_shader_options().uniforms(1, &"First", 16).uniforms(1, &"Second", 16);
+    assert(reason_of(device.create_shader(&doubled)) == refusal_reason.layout());
+    assert(reason_of(device.create_shader(&new_compute_shader_options(256, 1, 1))) == refusal_reason.limit());
+}
+
+@@test
+def vertex_layouts(): unit {
+    let device: mutable device = silent_device();
+    let shader: shader = picture_shader(&mutable device);
+    // Four floats do not fit in a step of 8 bytes.
+    let wide: pipeline_options = new_pipeline_options()
+        .vertex_buffer(8, false)
+        .attribute(0, vertex_format.float4(), 0)
+        .color_target(texture_format.rgba8());
+    assert(reason_of(device.create_pipeline(&shader, wide)) == refusal_reason.layout());
+    let doubled: pipeline_options = triangle_options().attribute(0, vertex_format.float1(), 4);
+    assert(reason_of(device.create_pipeline(&shader, doubled)) == refusal_reason.layout());
+    assert(reason_of(device.create_pipeline(&shader, new_pipeline_options())) == refusal_reason.layout());
+    accepted(device.create_pipeline(&shader, triangle_options()));
+}
+
+@@test
+def drawing_without_a_pipeline(): unit {
+    let device: mutable device = silent_device();
+    let target: texture = square_target(&mutable device, 16);
+    let pass: mutable render_pass = accepted(device.begin_pass(clearing_pass(&target)));
+    pass.draw(0, 3);
+    assert(!pass.is_ok());
+    assert(reason_of(pass.end()) == refusal_reason.order());
+}
+
+@@test
+def the_first_refusal_stays(): unit {
+    let device: mutable device = silent_device();
+    let target: texture = square_target(&mutable device, 16);
+    let pass: mutable render_pass = accepted(device.begin_pass(clearing_pass(&target)));
+    pass.set_scissor(10, 0, 10, 10);
+    pass.draw(0, 3);
+    assert(reason_of(pass.end()) == refusal_reason.size());
+}
+
+// A draw from a buffer of three vertices, with the texture that the shader declares or without binding it.
+def drawn(vertex_count: int, with_texture: bool): result int, gpu_error {
+    let device: mutable device = silent_device();
+    let target: texture = square_target(&mutable device, 16);
+    let picture: texture = square_target(&mutable device, 4);
+    let shader: shader = picture_shader(&mutable device);
+    let pipeline: pipeline = accepted(device.create_pipeline(&shader, triangle_options()));
+    let sampler: sampler = accepted(device.create_sampler(&new_sampler_options()));
+    let vertices: buffer = accepted(device.create_buffer(
+        &new_buffer_options(buffer_usage.vertex(), 24), &zero_bytes(24)
+    ));
+    let pass: mutable render_pass = accepted(device.begin_pass(clearing_pass(&target)));
+    pass.set_pipeline(&pipeline);
+    pass.set_vertex_buffer(0, &vertices, 0);
+    pass.set_uniforms(0, &zero_bytes(16));
+    if (with_texture) { pass.set_bindings(&new_bind_group().texture(0, &picture, &sampler)); };
+    pass.draw(0, vertex_count);
+    return pass.end();
+}
+
+@@test
+def what_a_draw_needs(): unit {
+    assert(accepted(drawn(3, true)) == 1);
+    assert(reason_of(drawn(4, true)) == refusal_reason.size());
+    assert(reason_of(drawn(3, false)) == refusal_reason.layout());
+}
+
+@@test
+def a_target_is_not_read_while_drawn(): unit {
+    let device: mutable device = silent_device();
+    let target: texture = square_target(&mutable device, 16);
+    let shader: shader = picture_shader(&mutable device);
+    let pipeline: pipeline = accepted(device.create_pipeline(&shader, triangle_options()));
+    let sampler: sampler = accepted(device.create_sampler(&new_sampler_options()));
+    let pass: mutable render_pass = accepted(device.begin_pass(clearing_pass(&target)));
+    pass.set_pipeline(&pipeline);
+    pass.set_bindings(&new_bind_group().texture(0, &target, &sampler));
+    assert(reason_of(pass.end()) == refusal_reason.usage());
+}
+
+def drop_two_textures(device: &mutable device): unit {
+    let _first: texture = square_target(device, 4);
+    let _second: texture = square_target(device, 4);
+    assert(device.alive(resource_kind.texture()) == 2);
+}
+
+@@test
+def owners_of_resources(): unit {
+    let device: mutable device = silent_device();
+    let other: mutable device = silent_device();
+    let foreign: texture = square_target(&mutable other, 4);
+    assert(reason_of(device.read_texture(&foreign)) == refusal_reason.resource());
+    drop_two_textures(&mutable device);
+    // The device frees what was dropped with the next thing it does.
+    let _third: texture = square_target(&mutable device, 4);
+    assert(device.alive(resource_kind.texture()) == 1);
+}
+
+@@test
+def messages_in_both_languages(): unit {
+    let device: mutable device = silent_device();
+    match device.create_texture(&new_texture_options(9000, 16, texture_format.rgba8())) with
+    | ok(_) -> { panic("accepted a texture above the limit"); }
+    | err(error) -> {
+        assert(error.message(message_language.arabic()) == "النسيج 9000×16 وأقصى ضلع هنا 8192");
+        assert(error.message(message_language.english()) == "the texture is 9000x16 and the largest side here is 8192");
+        assert(!error.is_device_lost());
+    };
+}
