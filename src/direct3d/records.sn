@@ -1,0 +1,200 @@
+// The records that Direct3D 11 and DXGI read. Each was checked in two bindings, winapi 0.3 (src/um/d3d11 and
+// src/shared/dxgi1_2) and windows-rs (Windows/Win32/Graphics/Direct3D11 and Dxgi); the lines are theirs in that order.
+// Four bytes for each number unless the type says else.
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مخزن {
+    ByteWidth: ط32، Usage: ط32، BindFlags: ط32، CPUAccessFlags: ط32، MiscFlags: ط32، StructureByteStride: ط32
+}   // D3D11_BUFFER_DESC, 709 and 549
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_نسيج {
+    Width: ط32،
+    Height: ط32،
+    MipLevels: ط32،
+    ArraySize: ط32،
+    Format: ط32،
+    SampleCount: ط32،
+    SampleQuality: ط32،
+    Usage: ط32،
+    BindFlags: ط32،
+    CPUAccessFlags: ط32،
+    MiscFlags: ط32
+}   // D3D11_TEXTURE2D_DESC, 739 and 4292
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية بيانات_أولى { pSysMem: ط64، SysMemPitch: ط32، SysMemSlicePitch: ط32 }   // D3D11_SUBRESOURCE_DATA, 689 and 4015
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مأخذ {
+    Filter: ط32،
+    AddressU: ط32،
+    AddressV: ط32،
+    AddressW: ط32،
+    MipLODBias: ع32،
+    MaxAnisotropy: ط32،
+    ComparisonFunc: ط32،
+    Border0: ع32،
+    Border1: ع32،
+    Border2: ع32،
+    Border3: ع32،
+    MinLOD: ع32،
+    MaxLOD: ع32
+}   // D3D11_SAMPLER_DESC, 1123 and 3661
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_تنقيط {
+    FillMode: ط32،
+    CullMode: ط32،
+    FrontCounterClockwise: ط32،
+    DepthBias: ص32،
+    DepthBiasClamp: ع32،
+    SlopeScaledDepthBias: ع32،
+    DepthClipEnable: ط32،
+    ScissorEnable: ط32،
+    MultisampleEnable: ط32،
+    AntialiasedLineEnable: ط32
+}   // D3D11_RASTERIZER_DESC, 670 and 3382
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_وجه_استنسل {
+    StencilFailOp: ط32، StencilDepthFailOp: ط32، StencilPassOp: ط32، StencilFunc: ط32
+}   // D3D11_DEPTH_STENCILOP_DESC, 592 and 1111
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_عمق {
+    DepthEnable: ط32،
+    DepthWriteMask: ط32،
+    DepthFunc: ط32،
+    StencilEnable: ط32،
+    StencilReadMask: ط8،
+    StencilWriteMask: ط8،
+    FrontFace: وصف_وجه_استنسل،
+    BackFace: وصف_وجه_استنسل
+}   // D3D11_DEPTH_STENCIL_DESC, 598 and 1119
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مزج_هدف {
+    BlendEnable: ط32،
+    SrcBlend: ط32،
+    DestBlend: ط32،
+    BlendOp: ط32،
+    SrcBlendAlpha: ط32،
+    DestBlendAlpha: ط32،
+    BlendOpAlpha: ط32،
+    RenderTargetWriteMask: ط8
+}   // D3D11_RENDER_TARGET_BLEND_DESC, 649 and 3429
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مزج {
+    AlphaToCoverageEnable: ط32،
+    IndependentBlendEnable: ط32،
+    Target0: وصف_مزج_هدف،
+    Target1: وصف_مزج_هدف،
+    Target2: وصف_مزج_هدف،
+    Target3: وصف_مزج_هدف،
+    Target4: وصف_مزج_هدف،
+    Target5: وصف_مزج_هدف،
+    Target6: وصف_مزج_هدف،
+    Target7: وصف_مزج_هدف
+}   // D3D11_BLEND_DESC, 659 and 476
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_خاصية {
+    SemanticName: ط64،
+    SemanticIndex: ط32،
+    Format: ط32،
+    InputSlot: ط32،
+    AlignedByteOffset: ط32،
+    InputSlotClass: ط32،
+    InstanceDataStepRate: ط32
+}   // D3D11_INPUT_ELEMENT_DESC, 395 and 1731
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية سجل_منفذ {
+    TopLeftX: ع32، TopLeftY: ع32، Width: ع32، Height: ع32، MinDepth: ع32، MaxDepth: ع32
+}   // D3D11_VIEWPORT, 423 and 5215
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية سجل_صندوق {
+    left: ط32، top: ط32، front: ط32، right: ط32، bottom: ط32، back: ط32
+}   // D3D11_BOX, 540 and 524
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية سجل_مساحة { left: ص32، top: ص32، right: ص32، bottom: ص32 }   // RECT, winapi src/shared/windef
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية مورد_مفتوح { pData: ط64، RowPitch: ط32، DepthPitch: ط32 }   // D3D11_MAPPED_SUBRESOURCE, 694 and 1822
+
+// The views end in a union: its longest case has four numbers for a shader's view and three for the others.
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_منظر_قراءة {
+    Format: ط32، ViewDimension: ط32، U0: ط32، U1: ط32، U2: ط32، U3: ط32
+}   // D3D11_SHADER_RESOURCE_VIEW_DESC, 865 and 3766
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_منظر_هدف {
+    Format: ط32، ViewDimension: ط32، U0: ط32، U1: ط32، U2: ط32
+}   // D3D11_RENDER_TARGET_VIEW_DESC, 929 and 3456; D3D11_UNORDERED_ACCESS_VIEW_DESC, 1028 and 4572
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_منظر_عمق {
+    Format: ط32، ViewDimension: ط32، Flags: ط32، U0: ط32، U1: ط32، U2: ط32
+}   // D3D11_DEPTH_STENCIL_VIEW_DESC, 976 and 1132
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_سلسلة {
+    Width: ط32،
+    Height: ط32،
+    Format: ط32،
+    Stereo: ط32،
+    SampleCount: ط32،
+    SampleQuality: ط32،
+    BufferUsage: ط32،
+    BufferCount: ط32،
+    Scaling: ط32،
+    SwapEffect: ط32،
+    AlphaMode: ط32،
+    Flags: ط32
+}   // DXGI_SWAP_CHAIN_DESC1, dxgi1_2 121 and Dxgi 1521
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+// GUID, with its last eight bytes as one number.
+عام بنية معرف_واجهة { الأول: ط32، الثاني: ط16، الثالث: ط16، أخير: ط64 }
+
+عام مرادف d3d11_buffer_desc = وصف_مخزن;
+عام مرادف d3d11_texture2d_desc = وصف_نسيج;
+عام مرادف d3d11_subresource_data = بيانات_أولى;
+عام مرادف d3d11_sampler_desc = وصف_مأخذ;
+عام مرادف d3d11_rasterizer_desc = وصف_تنقيط;
+عام مرادف d3d11_depth_stencilop_desc = وصف_وجه_استنسل;
+عام مرادف d3d11_depth_stencil_desc = وصف_عمق;
+عام مرادف d3d11_render_target_blend_desc = وصف_مزج_هدف;
+عام مرادف d3d11_blend_desc = وصف_مزج;
+عام مرادف d3d11_input_element_desc = وصف_خاصية;
+عام مرادف d3d11_viewport = سجل_منفذ;
+عام مرادف d3d11_box = سجل_صندوق;
+عام مرادف d3d11_mapped_subresource = مورد_مفتوح;
+عام مرادف d3d11_shader_resource_view_desc = وصف_منظر_قراءة;
+عام مرادف d3d11_render_target_view_desc = وصف_منظر_هدف;
+عام مرادف d3d11_depth_stencil_view_desc = وصف_منظر_عمق;
+عام مرادف dxgi_swap_chain_desc1 = وصف_سلسلة;

@@ -1,0 +1,5 @@
+// Direct3D 11, through the tables of functions of its objects.
+module records { ar: سجلات };
+module objects { ar: كائنات };
+module values { ar: قيم };
+module direct3d_backend { ar: خلفية_دايركت_ثري_دي };
