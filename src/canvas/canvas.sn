@@ -1,0 +1,11 @@
+// Drawing in two dimensions with the card: shapes, paths, images and text, joined in few draws.
+module transform { ar: تحويل };
+module skyline { ar: أفق };
+module atlas { ar: أطلس };
+module gradient { ar: تدرج };
+module tessellator { ar: تثليث };
+module batches { ar: دفعات };
+module canvas_shaders { ar: مظللات_اللوحة };
+module gpu_painter { ar: رسام_البطاقة };
+module rendering { ar: إخراج };
+module text_painter { ar: رسام_النصوص };

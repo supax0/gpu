@@ -1,0 +1,655 @@
+// The shaders of the painter, in the languages of Metal, Direct3D and OpenGL. All say the same.
+//
+// - The distance to a rounded rectangle and the soft edge of a path: NanoVG (nanovg_gl 599 to 617).
+// - The shadow, a rounded rectangle through a Gaussian: vello (vello_shaders, fine 718 to 727 and 1185 to 1235).
+// - Colors are multiplied by their alpha before blending, and are not turned linear: `graphics` blends them as they
+//   are.
+استورد رسوميات.حالات;
+استورد رسوميات.خيارات;
+
+// What a rectangle is filled with, the first number of its `params`.
+عام ليكن شكل_ملء: عدد = 0;
+عام ليكن شكل_حد: عدد = 1;
+عام ليكن شكل_ظل: عدد = 2;
+عام ليكن شكل_قناع: عدد = 3;
+عام ليكن شكل_صورة: عدد = 4;
+عام ليكن شكل_تدرج_خطي: عدد = 5;
+عام ليكن شكل_تدرج_شعاعي: عدد = 6;
+// An image whose edges are not softened, for pieces that meet.
+عام ليكن شكل_قطعة: عدد = 7;
+
+// The bytes of one rectangle, of one vertex of a path, and of the uniforms of each.
+عام ليكن بايتات_المستطيل: عدد = 132;
+عام ليكن بايتات_الرأس: عدد = 20;
+عام ليكن بايتات_المنظر: عدد = 16;
+عام ليكن بايتات_المسار: عدد = 112;
+
+// Rectangles: each instance is a rectangle, drawn by the four corners of a strip. Its attributes are
+// 0 left, top, right, bottom; 1 the radii from the top left, clockwise; 2 the kind and three numbers of it; 3 the place
+// in the texture, the hole of a shadow or the line of a gradient; 4 and 5 the transform, the radius of the round clip
+// and the scale; 6 the straight clip and 7 the round one, in pixels; 8 the color.
+عام عرف مظلل_المستطيلات(): خيارات_مظلل {
+    أرجع أنشئ_خيارات_مظلل_رسم()
+        .مع_بيانات(0، &"Canvas"، بايتات_المنظر)
+        .مع_نسيج(0، &"mask_page"، نوع_نسيج.ثنائي()، نوع_عينة.لون())
+        .مع_نسيج(1، &"image_page"، نوع_نسيج.ثنائي()، نوع_عينة.لون())
+        .بميتال(&مستطيلات_ميتال)
+        .بدايركت_ثري_دي(&مستطيلات_دايركت_ثري_دي)
+        .بأوبن_جي_إل(&رؤوس_مستطيلات_أوبن_جي_إل، &بكسلات_مستطيلات_أوبن_جي_إل);
+}
+
+// Paths: triangles in pixels. A vertex has its place, the place across the edge with its multiplier, and the color.
+عام عرف مظلل_المسارات(): خيارات_مظلل {
+    أرجع أنشئ_خيارات_مظلل_رسم()
+        .مع_بيانات(0، &"Shape"، بايتات_المسار)
+        .مع_نسيج(0، &"image_page"، نوع_نسيج.ثنائي()، نوع_عينة.لون())
+        .بميتال(&مسارات_ميتال)
+        .بدايركت_ثري_دي(&مسارات_دايركت_ثري_دي)
+        .بأوبن_جي_إل(&رؤوس_مسارات_أوبن_جي_إل، &بكسلات_مسارات_أوبن_جي_إل);
+}
+
+ليكن رؤوس_مستطيلات_أوبن_جي_إل: نص = «
+layout(location = 0) in vec4 a_rect;
+layout(location = 1) in vec4 a_radii;
+layout(location = 2) in vec4 a_params;
+layout(location = 3) in vec4 a_extra;
+layout(location = 4) in vec4 a_matrix;
+layout(location = 5) in vec4 a_move;
+layout(location = 6) in vec4 a_clip;
+layout(location = 7) in vec4 a_round;
+layout(location = 8) in vec4 a_color;
+layout(std140) uniform Canvas { vec4 view; };
+out vec2 v_place;
+out vec2 v_pixel;
+flat out vec4 v_rect;
+flat out vec4 v_radii;
+flat out vec4 v_params;
+flat out vec4 v_extra;
+flat out vec4 v_clip;
+flat out vec4 v_round;
+flat out vec4 v_color;
+flat out vec2 v_scale;
+
+void main() {
+    int kind = int(a_params.x + 0.5);
+    vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+    float margin = 1.0 / a_move.w;
+    if (kind == 2) margin += 3.0 * a_params.y;
+    if (kind == 3 || kind == 7) margin = 0.0;
+    vec2 place = mix(a_rect.xy - margin, a_rect.zw + margin, corner);
+    vec2 pixel = a_matrix.xy * place.x + a_matrix.zw * place.y + a_move.xy;
+    v_place = place;
+    v_pixel = pixel;
+    v_rect = a_rect;
+    v_radii = a_radii;
+    v_params = a_params;
+    v_extra = a_extra;
+    v_clip = a_clip;
+    v_round = a_round;
+    v_color = vec4(a_color.rgb * a_color.a, a_color.a);
+    v_scale = a_move.zw;
+    gl_Position = gpu_position(vec4((pixel.x - view.z) * view.x - 1.0, 1.0 - (pixel.y - view.w) * view.y, 0.0, 1.0));
+}
+»;
+
+ليكن بكسلات_مستطيلات_أوبن_جي_إل: نص = «
+in vec2 v_place;
+in vec2 v_pixel;
+flat in vec4 v_rect;
+flat in vec4 v_radii;
+flat in vec4 v_params;
+flat in vec4 v_extra;
+flat in vec4 v_clip;
+flat in vec4 v_round;
+flat in vec4 v_color;
+flat in vec2 v_scale;
+uniform sampler2D mask_page;
+uniform sampler2D image_page;
+layout(location = 0) out vec4 color;
+
+float box_distance(vec2 p, vec4 rect, vec4 radii) {
+    vec2 q = p - (rect.xy + rect.zw) * 0.5;
+    vec2 side = q.y < 0.0 ? radii.xy : radii.wz;
+    float radius = q.x < 0.0 ? side.x : side.y;
+    vec2 d = abs(q) - (rect.zw - rect.xy) * 0.5 + radius;
+    return min(max(d.x, d.y), 0.0) + length(max(d, vec2(0.0))) - radius;
+}
+
+float smooth_step_of(float x) {
+    float y = clamp(x * 1.1283791671, -100.0, 100.0);
+    float yy = y * y;
+    float z = y + (0.24295 + (0.03395 + 0.0104 * yy) * yy) * (y * yy);
+    return z / sqrt(1.0 + z * z);
+}
+
+float blurred_box(vec2 p, vec2 size, float radius, float deviation) {
+    float spread = 1.4142135624 * max(deviation, 0.00001);
+    float inverse_spread = 1.0 / spread;
+    float shorter = min(size.x, size.y);
+    float r0 = min(length(vec2(radius, spread * 1.15)), 0.5 * shorter);
+    float r1 = min(length(vec2(radius, spread * 2.0)), 0.5 * shorter);
+    float power = 2.0 * r1 / r0;
+    vec2 e = 0.5 * inverse_spread * size;
+    float pull = 1.25 * spread * (exp(-e.x * e.x) - exp(-e.y * e.y));
+    vec2 pulled = vec2(size.x + min(pull, 0.0), size.y - max(pull, 0.0));
+    float height = 0.5 * smooth_step_of(inverse_spread * 0.5 * (max(pulled.x, pulled.y) - 0.5 * radius));
+    vec2 q = abs(p) - (pulled * 0.5 - r1);
+    vec2 o = max(q, vec2(0.0));
+    float outside = pow(pow(o.x, power) + pow(o.y, power), 1.0 / power);
+    float d = outside + min(max(q.x, q.y), 0.0) - r1;
+    return height * (smooth_step_of(inverse_spread * (shorter + d)) - smooth_step_of(inverse_spread * d));
+}
+
+vec4 texel(sampler2D page, vec2 uv, vec2 dx, vec2 dy) {
+    vec2 rim = 0.5 / vec2(textureSize(page, 0));
+    vec2 low = min(v_extra.xy, v_extra.zw) + rim;
+    vec2 high = max(v_extra.xy, v_extra.zw) - rim;
+    return textureGrad(page, clamp(uv, low, max(low, high)), dx, dy);
+}
+
+void main() {
+    int kind = int(v_params.x + 0.5);
+    vec2 uv = mix(v_extra.xy, v_extra.zw, (v_place - v_rect.xy) / (v_rect.zw - v_rect.xy));
+    vec2 dx = dFdx(uv);
+    vec2 dy = dFdy(uv);
+    if (v_pixel.x < v_clip.x || v_pixel.y < v_clip.y || v_pixel.x >= v_clip.z || v_pixel.y >= v_clip.w) discard;
+    float coverage = 1.0;
+    vec4 paint = vec4(1.0);
+    if (kind == 2) {
+        if (v_place.x > v_extra.x && v_place.y > v_extra.y && v_place.x < v_extra.z && v_place.y < v_extra.w) discard;
+        coverage = blurred_box(v_place - (v_rect.xy + v_rect.zw) * 0.5, v_rect.zw - v_rect.xy, v_radii.x, v_params.y);
+    } else if (kind == 3) {
+        coverage = texel(mask_page, uv, dx, dy).r;
+    } else if (kind == 7) {
+        paint = texel(image_page, uv, dx, dy);
+    } else {
+        coverage = clamp(0.5 - box_distance(v_place, v_rect, v_radii) * v_scale.y, 0.0, 1.0);
+        if (kind == 1) {
+            float width = v_params.y;
+            vec4 inner = v_rect + vec4(width, width, -width, -width);
+            if (inner.z > inner.x && inner.w > inner.y) {
+                float inside = box_distance(v_place, inner, max(v_radii - width, vec4(0.0)));
+                coverage -= clamp(0.5 - inside * v_scale.y, 0.0, 1.0);
+            }
+            coverage = max(coverage, 0.0);
+        } else if (kind == 4) {
+            paint = texel(image_page, uv, dx, dy);
+        } else if (kind == 5) {
+            vec2 along = v_extra.zw - v_extra.xy;
+            float t = clamp(dot(v_place - v_extra.xy, along) / max(dot(along, along), 0.000001), 0.0, 1.0);
+            paint = textureLod(image_page, vec2(v_params.y + t * v_params.z, v_params.w), 0.0);
+        } else if (kind == 6) {
+            float t = clamp(length(v_place - v_extra.xy) / max(v_extra.z, 0.000001), 0.0, 1.0);
+            paint = textureLod(image_page, vec2(v_params.y + t * v_params.z, v_params.w), 0.0);
+        }
+    }
+    coverage *= clamp(0.5 - box_distance(v_pixel, v_round, vec4(v_scale.x)), 0.0, 1.0);
+    color = v_color * paint * coverage;
+}
+»;
+
+ليكن رؤوس_مسارات_أوبن_جي_إل: نص = «
+layout(location = 0) in vec2 a_pixel;
+layout(location = 1) in vec2 a_edge;
+layout(location = 2) in vec4 a_color;
+layout(std140) uniform Shape { vec4 view; vec4 clip; vec4 round_clip; vec4 style; vec4 matrix; vec4 move; vec4 line; };
+out vec2 v_pixel;
+out vec2 v_edge;
+flat out vec4 v_color;
+
+void main() {
+    v_pixel = a_pixel;
+    v_edge = a_edge;
+    v_color = vec4(a_color.rgb * a_color.a, a_color.a);
+    vec2 p = (a_pixel - view.zw) * view.xy;
+    gl_Position = gpu_position(vec4(p.x - 1.0, 1.0 - p.y, 0.0, 1.0));
+}
+»;
+
+ليكن بكسلات_مسارات_أوبن_جي_إل: نص = «
+in vec2 v_pixel;
+in vec2 v_edge;
+flat in vec4 v_color;
+layout(std140) uniform Shape { vec4 view; vec4 clip; vec4 round_clip; vec4 style; vec4 matrix; vec4 move; vec4 line; };
+uniform sampler2D image_page;
+layout(location = 0) out vec4 color;
+
+float box_distance(vec2 p, vec4 rect, float radius) {
+    vec2 d = abs(p - (rect.xy + rect.zw) * 0.5) - (rect.zw - rect.xy) * 0.5 + radius;
+    return min(max(d.x, d.y), 0.0) + length(max(d, vec2(0.0))) - radius;
+}
+
+void main() {
+    if (v_pixel.x < clip.x || v_pixel.y < clip.y || v_pixel.x >= clip.z || v_pixel.y >= clip.w) discard;
+    float coverage = clamp((1.0 - abs(v_edge.x * 2.0 - 1.0)) * v_edge.y, 0.0, 1.0);
+    if (coverage < style.z) discard;
+    vec4 paint = vec4(1.0);
+    if (style.y > 0.5) {
+        vec2 place = matrix.xy * v_pixel.x + matrix.zw * v_pixel.y + move.xy;
+        vec2 along = line.zw - line.xy;
+        float t = style.y > 1.5 ? length(place - line.xy) / max(line.z, 0.000001)
+            : dot(place - line.xy, along) / max(dot(along, along), 0.000001);
+        paint = textureLod(image_page, vec2(move.z + clamp(t, 0.0, 1.0) * move.w, style.w), 0.0);
+    }
+    coverage *= clamp(0.5 - box_distance(v_pixel, round_clip, style.x), 0.0, 1.0);
+    color = v_color * paint * coverage;
+}
+»;
+
+ليكن مستطيلات_دايركت_ثري_دي: نص = «
+cbuffer Canvas : register(b0) { float4 view; };
+Texture2D mask_page : register(t0);
+SamplerState mask_sampler : register(s0);
+Texture2D image_page : register(t1);
+SamplerState image_sampler : register(s1);
+
+struct Instance {
+    float4 rect : LOC0;
+    float4 radii : LOC1;
+    float4 params : LOC2;
+    float4 extra : LOC3;
+    float4 turn : LOC4;
+    float4 move : LOC5;
+    float4 clip_box : LOC6;
+    float4 round_clip : LOC7;
+    float4 color : LOC8;
+};
+
+struct Varying {
+    float4 position : SV_Position;
+    float2 place : PLACE;
+    float2 pixel : PIXEL;
+    nointerpolation float4 rect : RECT;
+    nointerpolation float4 radii : RADII;
+    nointerpolation float4 params : PARAMS;
+    nointerpolation float4 extra : EXTRA;
+    nointerpolation float4 clip_box : CLIP;
+    nointerpolation float4 round_clip : ROUND;
+    nointerpolation float4 color : TINT;
+    nointerpolation float2 scale : SCALE;
+};
+
+Varying vertex_main(Instance input, uint index : SV_VertexID) {
+    int kind = int(input.params.x + 0.5);
+    float2 corner = float2(float(index & 1), float(index >> 1));
+    float margin = 1.0 / input.move.w;
+    if (kind == 2) margin += 3.0 * input.params.y;
+    if (kind == 3 || kind == 7) margin = 0.0;
+    float2 place = lerp(input.rect.xy - margin, input.rect.zw + margin, corner);
+    float2 pixel = input.turn.xy * place.x + input.turn.zw * place.y + input.move.xy;
+    Varying result;
+    result.position = float4((pixel.x - view.z) * view.x - 1.0, 1.0 - (pixel.y - view.w) * view.y, 0.0, 1.0);
+    result.place = place;
+    result.pixel = pixel;
+    result.rect = input.rect;
+    result.radii = input.radii;
+    result.params = input.params;
+    result.extra = input.extra;
+    result.clip_box = input.clip_box;
+    result.round_clip = input.round_clip;
+    result.color = float4(input.color.rgb * input.color.a, input.color.a);
+    result.scale = input.move.zw;
+    return result;
+}
+
+float box_distance(float2 p, float4 rect, float4 radii) {
+    float2 q = p - (rect.xy + rect.zw) * 0.5;
+    float2 side = q.y < 0.0 ? radii.xy : radii.wz;
+    float radius = q.x < 0.0 ? side.x : side.y;
+    float2 d = abs(q) - (rect.zw - rect.xy) * 0.5 + radius;
+    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - radius;
+}
+
+float smooth_step_of(float x) {
+    float y = clamp(x * 1.1283791671, -100.0, 100.0);
+    float yy = y * y;
+    float z = y + (0.24295 + (0.03395 + 0.0104 * yy) * yy) * (y * yy);
+    return z / sqrt(1.0 + z * z);
+}
+
+float blurred_box(float2 p, float2 size, float radius, float deviation) {
+    float spread = 1.4142135624 * max(deviation, 0.00001);
+    float inverse_spread = 1.0 / spread;
+    float shorter = min(size.x, size.y);
+    float r0 = min(length(float2(radius, spread * 1.15)), 0.5 * shorter);
+    float r1 = min(length(float2(radius, spread * 2.0)), 0.5 * shorter);
+    float power = 2.0 * r1 / r0;
+    float2 e = 0.5 * inverse_spread * size;
+    float pull = 1.25 * spread * (exp(-e.x * e.x) - exp(-e.y * e.y));
+    float2 pulled = float2(size.x + min(pull, 0.0), size.y - max(pull, 0.0));
+    float height = 0.5 * smooth_step_of(inverse_spread * 0.5 * (max(pulled.x, pulled.y) - 0.5 * radius));
+    float2 q = abs(p) - (pulled * 0.5 - r1);
+    float2 o = max(q, 0.0);
+    float outside = pow(abs(pow(o.x, power) + pow(o.y, power)), 1.0 / power);
+    float d = outside + min(max(q.x, q.y), 0.0) - r1;
+    return height * (smooth_step_of(inverse_spread * (shorter + d)) - smooth_step_of(inverse_spread * d));
+}
+
+float2 held(float4 extra, float2 uv, float2 size) {
+    float2 rim = 0.5 / size;
+    float2 low = min(extra.xy, extra.zw) + rim;
+    float2 high = max(extra.xy, extra.zw) - rim;
+    return clamp(uv, low, max(low, high));
+}
+
+float4 image_texel(float4 extra, float2 uv, float2 dx, float2 dy) {
+    float2 size;
+    image_page.GetDimensions(size.x, size.y);
+    return image_page.SampleGrad(image_sampler, held(extra, uv, size), dx, dy);
+}
+
+float4 fragment_main(Varying input) : SV_Target0 {
+    int kind = int(input.params.x + 0.5);
+    float2 uv = lerp(input.extra.xy, input.extra.zw, (input.place - input.rect.xy) / (input.rect.zw - input.rect.xy));
+    float2 dx = ddx(uv);
+    float2 dy = ddy(uv);
+    if (any(input.pixel < input.clip_box.xy) || any(input.pixel >= input.clip_box.zw)) discard;
+    float coverage = 1.0;
+    float4 paint = 1.0;
+    if (kind == 2) {
+        if (all(input.place > input.extra.xy) && all(input.place < input.extra.zw)) discard;
+        float2 middle = (input.rect.xy + input.rect.zw) * 0.5;
+        coverage = blurred_box(input.place - middle, input.rect.zw - input.rect.xy, input.radii.x, input.params.y);
+    } else if (kind == 3) {
+        float2 size;
+        mask_page.GetDimensions(size.x, size.y);
+        coverage = mask_page.SampleGrad(mask_sampler, held(input.extra, uv, size), dx, dy).r;
+    } else if (kind == 7) {
+        paint = image_texel(input.extra, uv, dx, dy);
+    } else {
+        coverage = saturate(0.5 - box_distance(input.place, input.rect, input.radii) * input.scale.y);
+        if (kind == 1) {
+            float width = input.params.y;
+            float4 inner = input.rect + float4(width, width, -width, -width);
+            if (inner.z > inner.x && inner.w > inner.y) {
+                float inside = box_distance(input.place, inner, max(input.radii - width, 0.0));
+                coverage -= saturate(0.5 - inside * input.scale.y);
+            }
+            coverage = max(coverage, 0.0);
+        } else if (kind == 4) {
+            paint = image_texel(input.extra, uv, dx, dy);
+        } else if (kind == 5) {
+            float2 along = input.extra.zw - input.extra.xy;
+            float t = saturate(dot(input.place - input.extra.xy, along) / max(dot(along, along), 0.000001));
+            paint = image_page.SampleLevel(image_sampler, float2(input.params.y + t * input.params.z, input.params.w), 0.0);
+        } else if (kind == 6) {
+            float t = saturate(length(input.place - input.extra.xy) / max(input.extra.z, 0.000001));
+            paint = image_page.SampleLevel(image_sampler, float2(input.params.y + t * input.params.z, input.params.w), 0.0);
+        }
+    }
+    coverage *= saturate(0.5 - box_distance(input.pixel, input.round_clip, input.scale.xxxx));
+    return input.color * paint * coverage;
+}
+»;
+
+ليكن مسارات_دايركت_ثري_دي: نص = «
+cbuffer Shape : register(b0) {
+    float4 view;
+    float4 clip_box;
+    float4 round_clip;
+    float4 style;
+    float4 turn;
+    float4 move;
+    float4 along_line;
+};
+Texture2D image_page : register(t0);
+SamplerState image_sampler : register(s0);
+
+struct Corner {
+    float2 pixel : LOC0;
+    float2 edge : LOC1;
+    float4 color : LOC2;
+};
+
+struct Varying {
+    float4 position : SV_Position;
+    float2 pixel : PIXEL;
+    float2 edge : EDGE;
+    nointerpolation float4 color : TINT;
+};
+
+Varying vertex_main(Corner input) {
+    Varying result;
+    float2 p = (input.pixel - view.zw) * view.xy;
+    result.position = float4(p.x - 1.0, 1.0 - p.y, 0.0, 1.0);
+    result.pixel = input.pixel;
+    result.edge = input.edge;
+    result.color = float4(input.color.rgb * input.color.a, input.color.a);
+    return result;
+}
+
+float box_distance(float2 p, float4 rect, float radius) {
+    float2 d = abs(p - (rect.xy + rect.zw) * 0.5) - (rect.zw - rect.xy) * 0.5 + radius;
+    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - radius;
+}
+
+float4 fragment_main(Varying input) : SV_Target0 {
+    if (any(input.pixel < clip_box.xy) || any(input.pixel >= clip_box.zw)) discard;
+    float coverage = saturate((1.0 - abs(input.edge.x * 2.0 - 1.0)) * input.edge.y);
+    if (coverage < style.z) discard;
+    float4 paint = 1.0;
+    if (style.y > 0.5) {
+        float2 place = turn.xy * input.pixel.x + turn.zw * input.pixel.y + move.xy;
+        float2 along = along_line.zw - along_line.xy;
+        float t = style.y > 1.5 ? length(place - along_line.xy) / max(along_line.z, 0.000001)
+            : dot(place - along_line.xy, along) / max(dot(along, along), 0.000001);
+        paint = image_page.SampleLevel(image_sampler, float2(move.z + saturate(t) * move.w, style.w), 0.0);
+    }
+    coverage *= saturate(0.5 - box_distance(input.pixel, round_clip, style.x));
+    return input.color * paint * coverage;
+}
+»;
+
+ليكن مستطيلات_ميتال: نص = «
+#include <metal_stdlib>
+using namespace metal;
+
+struct Canvas { float4 view; };
+
+struct Instance {
+    float4 rect [[attribute(0)]];
+    float4 radii [[attribute(1)]];
+    float4 params [[attribute(2)]];
+    float4 extra [[attribute(3)]];
+    float4 turn [[attribute(4)]];
+    float4 move [[attribute(5)]];
+    float4 clip [[attribute(6)]];
+    float4 round_clip [[attribute(7)]];
+    float4 color [[attribute(8)]];
+};
+
+struct Varying {
+    float4 position [[position]];
+    float2 place;
+    float2 pixel;
+    float4 rect [[flat]];
+    float4 radii [[flat]];
+    float4 params [[flat]];
+    float4 extra [[flat]];
+    float4 clip [[flat]];
+    float4 round_clip [[flat]];
+    float4 color [[flat]];
+    float2 scale [[flat]];
+};
+
+vertex Varying vertex_main(Instance input [[stage_in]], uint index [[vertex_id]], constant Canvas& canvas [[buffer(0)]]) {
+    int kind = int(input.params.x + 0.5);
+    float2 corner = float2(float(index & 1), float(index >> 1));
+    float margin = 1.0 / input.move.w;
+    if (kind == 2) margin += 3.0 * input.params.y;
+    if (kind == 3 || kind == 7) margin = 0.0;
+    float2 place = mix(input.rect.xy - margin, input.rect.zw + margin, corner);
+    float2 pixel = input.turn.xy * place.x + input.turn.zw * place.y + input.move.xy;
+    float4 view = canvas.view;
+    Varying result;
+    result.position = float4((pixel.x - view.z) * view.x - 1.0, 1.0 - (pixel.y - view.w) * view.y, 0.0, 1.0);
+    result.place = place;
+    result.pixel = pixel;
+    result.rect = input.rect;
+    result.radii = input.radii;
+    result.params = input.params;
+    result.extra = input.extra;
+    result.clip = input.clip;
+    result.round_clip = input.round_clip;
+    result.color = float4(input.color.rgb * input.color.a, input.color.a);
+    result.scale = input.move.zw;
+    return result;
+}
+
+static float box_distance(float2 p, float4 rect, float4 radii) {
+    float2 q = p - (rect.xy + rect.zw) * 0.5;
+    float2 side = q.y < 0.0 ? radii.xy : radii.wz;
+    float radius = q.x < 0.0 ? side.x : side.y;
+    float2 d = abs(q) - (rect.zw - rect.xy) * 0.5 + radius;
+    return min(max(d.x, d.y), 0.0) + length(max(d, float2(0.0))) - radius;
+}
+
+static float smooth_step_of(float x) {
+    float y = clamp(x * 1.1283791671, -100.0, 100.0);
+    float yy = y * y;
+    float z = y + (0.24295 + (0.03395 + 0.0104 * yy) * yy) * (y * yy);
+    return z / sqrt(1.0 + z * z);
+}
+
+static float blurred_box(float2 p, float2 size, float radius, float deviation) {
+    float spread = 1.4142135624 * max(deviation, 0.00001);
+    float inverse_spread = 1.0 / spread;
+    float shorter = min(size.x, size.y);
+    float r0 = min(length(float2(radius, spread * 1.15)), 0.5 * shorter);
+    float r1 = min(length(float2(radius, spread * 2.0)), 0.5 * shorter);
+    float power = 2.0 * r1 / r0;
+    float2 e = 0.5 * inverse_spread * size;
+    float pull = 1.25 * spread * (exp(-e.x * e.x) - exp(-e.y * e.y));
+    float2 pulled = float2(size.x + min(pull, 0.0), size.y - max(pull, 0.0));
+    float height = 0.5 * smooth_step_of(inverse_spread * 0.5 * (max(pulled.x, pulled.y) - 0.5 * radius));
+    float2 q = abs(p) - (pulled * 0.5 - r1);
+    float2 o = max(q, float2(0.0));
+    float outside = pow(pow(o.x, power) + pow(o.y, power), 1.0 / power);
+    float d = outside + min(max(q.x, q.y), 0.0) - r1;
+    return height * (smooth_step_of(inverse_spread * (shorter + d)) - smooth_step_of(inverse_spread * d));
+}
+
+static float4 texel(texture2d<float> page, sampler page_sampler, float4 extra, float2 uv, float2 dx, float2 dy) {
+    float2 rim = 0.5 / float2(page.get_width(), page.get_height());
+    float2 low = min(extra.xy, extra.zw) + rim;
+    float2 high = max(extra.xy, extra.zw) - rim;
+    return page.sample(page_sampler, clamp(uv, low, max(low, high)), gradient2d(dx, dy));
+}
+
+fragment float4 fragment_main(
+    Varying input [[stage_in]],
+    texture2d<float> mask_page [[texture(0)]],
+    texture2d<float> image_page [[texture(1)]],
+    sampler mask_sampler [[sampler(0)]],
+    sampler image_sampler [[sampler(1)]]
+) {
+    int kind = int(input.params.x + 0.5);
+    float2 uv = mix(input.extra.xy, input.extra.zw, (input.place - input.rect.xy) / (input.rect.zw - input.rect.xy));
+    float2 dx = dfdx(uv);
+    float2 dy = dfdy(uv);
+    if (any(input.pixel < input.clip.xy) || any(input.pixel >= input.clip.zw)) discard_fragment();
+    float coverage = 1.0;
+    float4 paint = float4(1.0);
+    if (kind == 2) {
+        if (all(input.place > input.extra.xy) && all(input.place < input.extra.zw)) discard_fragment();
+        float2 middle = (input.rect.xy + input.rect.zw) * 0.5;
+        coverage = blurred_box(input.place - middle, input.rect.zw - input.rect.xy, input.radii.x, input.params.y);
+    } else if (kind == 3) {
+        coverage = texel(mask_page, mask_sampler, input.extra, uv, dx, dy).r;
+    } else if (kind == 7) {
+        paint = texel(image_page, image_sampler, input.extra, uv, dx, dy);
+    } else {
+        coverage = saturate(0.5 - box_distance(input.place, input.rect, input.radii) * input.scale.y);
+        if (kind == 1) {
+            float width = input.params.y;
+            float4 inner = input.rect + float4(width, width, -width, -width);
+            if (inner.z > inner.x && inner.w > inner.y) {
+                float inside = box_distance(input.place, inner, max(input.radii - width, float4(0.0)));
+                coverage -= saturate(0.5 - inside * input.scale.y);
+            }
+            coverage = max(coverage, 0.0);
+        } else if (kind == 4) {
+            paint = texel(image_page, image_sampler, input.extra, uv, dx, dy);
+        } else if (kind == 5) {
+            float2 along = input.extra.zw - input.extra.xy;
+            float t = saturate(dot(input.place - input.extra.xy, along) / max(dot(along, along), 0.000001));
+            paint = image_page.sample(image_sampler, float2(input.params.y + t * input.params.z, input.params.w), level(0.0));
+        } else if (kind == 6) {
+            float t = saturate(length(input.place - input.extra.xy) / max(input.extra.z, 0.000001));
+            paint = image_page.sample(image_sampler, float2(input.params.y + t * input.params.z, input.params.w), level(0.0));
+        }
+    }
+    coverage *= saturate(0.5 - box_distance(input.pixel, input.round_clip, float4(input.scale.x)));
+    return input.color * paint * coverage;
+}
+»;
+
+ليكن مسارات_ميتال: نص = «
+#include <metal_stdlib>
+using namespace metal;
+
+struct Shape {
+    float4 view;
+    float4 clip;
+    float4 round_clip;
+    float4 style;
+    float4 turn;
+    float4 move;
+    float4 along_line;
+};
+
+struct Corner {
+    float2 pixel [[attribute(0)]];
+    float2 edge [[attribute(1)]];
+    float4 color [[attribute(2)]];
+};
+
+struct Varying {
+    float4 position [[position]];
+    float2 pixel;
+    float2 edge;
+    float4 color [[flat]];
+};
+
+vertex Varying vertex_main(Corner input [[stage_in]], constant Shape& shape [[buffer(0)]]) {
+    Varying result;
+    float2 p = (input.pixel - shape.view.zw) * shape.view.xy;
+    result.position = float4(p.x - 1.0, 1.0 - p.y, 0.0, 1.0);
+    result.pixel = input.pixel;
+    result.edge = input.edge;
+    result.color = float4(input.color.rgb * input.color.a, input.color.a);
+    return result;
+}
+
+static float box_distance(float2 p, float4 rect, float radius) {
+    float2 d = abs(p - (rect.xy + rect.zw) * 0.5) - (rect.zw - rect.xy) * 0.5 + radius;
+    return min(max(d.x, d.y), 0.0) + length(max(d, float2(0.0))) - radius;
+}
+
+fragment float4 fragment_main(
+    Varying input [[stage_in]],
+    constant Shape& shape [[buffer(0)]],
+    texture2d<float> image_page [[texture(0)]],
+    sampler image_sampler [[sampler(0)]]
+) {
+    if (any(input.pixel < shape.clip.xy) || any(input.pixel >= shape.clip.zw)) discard_fragment();
+    float coverage = saturate((1.0 - abs(input.edge.x * 2.0 - 1.0)) * input.edge.y);
+    if (coverage < shape.style.z) discard_fragment();
+    float4 paint = float4(1.0);
+    if (shape.style.y > 0.5) {
+        float2 place = shape.turn.xy * input.pixel.x + shape.turn.zw * input.pixel.y + shape.move.xy;
+        float2 along = shape.along_line.zw - shape.along_line.xy;
+        float t = shape.style.y > 1.5 ? length(place - shape.along_line.xy) / max(shape.along_line.z, 0.000001)
+            : dot(place - shape.along_line.xy, along) / max(dot(along, along), 0.000001);
+        float2 uv = float2(shape.move.z + saturate(t) * shape.move.w, shape.style.w);
+        paint = image_page.sample(image_sampler, uv, level(0.0));
+    }
+    coverage *= saturate(0.5 - box_distance(input.pixel, shape.round_clip, shape.style.x));
+    return input.color * paint * coverage;
+}
+»;
+
+عام مرادف rectangle_bytes = بايتات_المستطيل;
+عام مرادف path_vertex_bytes = بايتات_الرأس;
+عام مرادف path_uniform_bytes = بايتات_المسار;
+عام مرادف view_bytes = بايتات_المنظر;
