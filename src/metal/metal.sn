@@ -1,0 +1,4 @@
+// Metal, reached through the runtime of the objects of Apple's systems.
+module apple_runtime { ar: رسائل };
+module metal_values { ar: قيم_ميتال };
+module metal_backend { ar: خلفية_ميتال };
