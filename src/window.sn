@@ -1,0 +1,40 @@
+// The windows of the systems, as their own handles. The language has no functions that must be called inside `خطر`, so
+// the names say it instead: nothing can check that these addresses are of living windows, and they must live longer
+// than the surface that is made from them.
+
+@@اشتق(نسخ، استنساخ)
+عام بنية مقابض_إكس11 { الاتصال: *متغير فراغ، النافذة: طبيعي، المظهر: طبيعي }
+
+@@اشتق(نسخ، استنساخ)
+عام بنية مقابض_ويلاند { الاتصال: *متغير فراغ، السطح: *متغير فراغ }
+
+@@اشتق(نسخ، استنساخ)
+عام تعداد نافذة_أصلية {
+    إكس11 بنوع مقابض_إكس11،
+    ويلاند بنوع مقابض_ويلاند،
+    ويندوز بنوع *متغير فراغ،
+    آبل بنوع *متغير فراغ
+}
+
+// A window of X11: the `Display *`, the window's number, and the number of the visual it was made with, or 0 when it is
+// that of the screen. The picture is drawn with that visual, so the two must agree.
+عام عرف نافذة_إكس11_بلا_فحص(الاتصال: *متغير فراغ، النافذة: طبيعي، المظهر: طبيعي): نافذة_أصلية {
+    أرجع نافذة_أصلية.إكس11({ الاتصال: الاتصال، النافذة: النافذة، المظهر: المظهر });
+}
+
+// A surface of Wayland: the `wl_display *` and the `wl_surface *` of libwayland-client.
+عام عرف نافذة_ويلاند_بلا_فحص(الاتصال: *متغير فراغ، السطح: *متغير فراغ): نافذة_أصلية {
+    أرجع نافذة_أصلية.ويلاند({ الاتصال: الاتصال، السطح: السطح });
+}
+
+// The `HWND` of a window.
+عام عرف نافذة_ويندوز_بلا_فحص(المقبض: *متغير فراغ): نافذة_أصلية { أرجع نافذة_أصلية.ويندوز(المقبض); }
+
+// An `NSView`. Its layer is used when it is a `CAMetalLayer`, and replaced by one when it is not.
+عام عرف نافذة_آبل_بلا_فحص(المنظر: *متغير فراغ): نافذة_أصلية { أرجع نافذة_أصلية.آبل(المنظر); }
+
+عام مرادف native_window = نافذة_أصلية;
+عام مرادف unchecked_x11_window = نافذة_إكس11_بلا_فحص;
+عام مرادف unchecked_wayland_window = نافذة_ويلاند_بلا_فحص;
+عام مرادف unchecked_win32_window = نافذة_ويندوز_بلا_فحص;
+عام مرادف unchecked_appkit_view = نافذة_آبل_بلا_فحص;

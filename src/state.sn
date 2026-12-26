@@ -1,0 +1,163 @@
+// The settings of the fixed parts of a card: tests, blending, assembly, sampling, and what a pass does with its
+// targets.
+
+// The backends. The silent one draws nothing: it takes the same checks as the others, for tests and machines without a
+// card.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد نوع_خلفية { ميتال، دايركت_ثري_دي، أوبن_جي_إل، أوبن_جي_إل_إي_إس، صامت }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد مقارنة { أبدا، أصغر، يساوي، أصغر_أو_يساوي، أكبر، لا_يساوي، أكبر_أو_يساوي، دائما }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد عملية_استنسل { أبق، صفر، استبدل، زد_بحد، أنقص_بحد، اعكس، زد_ملتفا، أنقص_ملتفا }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد معامل_مزج { صفر، واحد، لون_المصدر، متمم_لون_المصدر، ألفا_المصدر، متمم_ألفا_المصدر، لون_الهدف، متمم_لون_الهدف، ألفا_الهدف، متمم_ألفا_الهدف }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد عملية_مزج { جمع، طرح، طرح_معكوس، أصغر، أكبر }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد أوليات { نقاط، خطوط، خط_متصل، مثلثات، شريط_مثلثات }
+
+// Which triangles are not drawn.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد حذف_الأوجه { بلا، الأمامية، الخلفية }
+
+// How the corners of a triangle that faces the viewer go round, as seen on the screen.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد اتجاه_الوجه { عكس_عقارب_الساعة، مع_عقارب_الساعة }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد مرشح { أقرب، خطي }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد مرشح_المستويات { بلا، أقرب، خطي }
+
+// What a texture shows outside its edges.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد التفاف { حافة، تكرار، مرآة }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد نوع_نسيج { ثنائي، طبقات، مكعب }
+
+// What a shader reads from a texture: colors, the result of comparing a depth, or whole numbers.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد نوع_عينة { لون، عمق، صحيح }
+
+// `fixed` is written once when it is made. `updatable` changes in part, rarely. `streaming` is written from its
+// start as often as wanted, each time in place of all it held, and never makes the program wait for the card.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد نوع_تحديث { ثابت، محدث، متدفق }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد استعمال_مخزن { رؤوس، فهارس، بيانات_ثابتة، تخزين }
+
+// What a pass finds in a target: what it held, one value everywhere, or nothing that can be relied on.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد بداية_الهدف { حمل، امسح، أهمل }
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد نهاية_الهدف { احفظ، أهمل }
+
+// What a device makes and counts.
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد نوع_مورد { مخزن، نسيج، مأخذ، مظلل، خط، سطح }
+
+عام مرادف backend_kind = نوع_خلفية;
+عام مرادف backend_kind.metal = نوع_خلفية.ميتال;
+عام مرادف backend_kind.direct3d11 = نوع_خلفية.دايركت_ثري_دي;
+عام مرادف backend_kind.opengl = نوع_خلفية.أوبن_جي_إل;
+عام مرادف backend_kind.opengl_es = نوع_خلفية.أوبن_جي_إل_إي_إس;
+عام مرادف backend_kind.silent = نوع_خلفية.صامت;
+عام مرادف compare_function = مقارنة;
+عام مرادف compare_function.never = مقارنة.أبدا;
+عام مرادف compare_function.less = مقارنة.أصغر;
+عام مرادف compare_function.equal = مقارنة.يساوي;
+عام مرادف compare_function.less_equal = مقارنة.أصغر_أو_يساوي;
+عام مرادف compare_function.greater = مقارنة.أكبر;
+عام مرادف compare_function.not_equal = مقارنة.لا_يساوي;
+عام مرادف compare_function.greater_equal = مقارنة.أكبر_أو_يساوي;
+عام مرادف compare_function.always = مقارنة.دائما;
+عام مرادف stencil_operation = عملية_استنسل;
+عام مرادف stencil_operation.keep = عملية_استنسل.أبق;
+عام مرادف stencil_operation.zero = عملية_استنسل.صفر;
+عام مرادف stencil_operation.replace = عملية_استنسل.استبدل;
+عام مرادف stencil_operation.increment_clamp = عملية_استنسل.زد_بحد;
+عام مرادف stencil_operation.decrement_clamp = عملية_استنسل.أنقص_بحد;
+عام مرادف stencil_operation.invert = عملية_استنسل.اعكس;
+عام مرادف stencil_operation.increment_wrap = عملية_استنسل.زد_ملتفا;
+عام مرادف stencil_operation.decrement_wrap = عملية_استنسل.أنقص_ملتفا;
+عام مرادف blend_factor = معامل_مزج;
+عام مرادف blend_factor.zero = معامل_مزج.صفر;
+عام مرادف blend_factor.one = معامل_مزج.واحد;
+عام مرادف blend_factor.source_color = معامل_مزج.لون_المصدر;
+عام مرادف blend_factor.one_minus_source_color = معامل_مزج.متمم_لون_المصدر;
+عام مرادف blend_factor.source_alpha = معامل_مزج.ألفا_المصدر;
+عام مرادف blend_factor.one_minus_source_alpha = معامل_مزج.متمم_ألفا_المصدر;
+عام مرادف blend_factor.target_color = معامل_مزج.لون_الهدف;
+عام مرادف blend_factor.one_minus_target_color = معامل_مزج.متمم_لون_الهدف;
+عام مرادف blend_factor.target_alpha = معامل_مزج.ألفا_الهدف;
+عام مرادف blend_factor.one_minus_target_alpha = معامل_مزج.متمم_ألفا_الهدف;
+عام مرادف blend_operation = عملية_مزج;
+عام مرادف blend_operation.add = عملية_مزج.جمع;
+عام مرادف blend_operation.subtract = عملية_مزج.طرح;
+عام مرادف blend_operation.reverse_subtract = عملية_مزج.طرح_معكوس;
+عام مرادف blend_operation.min = عملية_مزج.أصغر;
+عام مرادف blend_operation.max = عملية_مزج.أكبر;
+عام مرادف topology = أوليات;
+عام مرادف topology.points = أوليات.نقاط;
+عام مرادف topology.lines = أوليات.خطوط;
+عام مرادف topology.line_strip = أوليات.خط_متصل;
+عام مرادف topology.triangles = أوليات.مثلثات;
+عام مرادف topology.triangle_strip = أوليات.شريط_مثلثات;
+عام مرادف cull_mode = حذف_الأوجه;
+عام مرادف cull_mode.none = حذف_الأوجه.بلا;
+عام مرادف cull_mode.front = حذف_الأوجه.الأمامية;
+عام مرادف cull_mode.back = حذف_الأوجه.الخلفية;
+عام مرادف front_face = اتجاه_الوجه;
+عام مرادف front_face.counter_clockwise = اتجاه_الوجه.عكس_عقارب_الساعة;
+عام مرادف front_face.clockwise = اتجاه_الوجه.مع_عقارب_الساعة;
+عام مرادف filter = مرشح;
+عام مرادف filter.nearest = مرشح.أقرب;
+عام مرادف filter.linear = مرشح.خطي;
+عام مرادف mipmap_filter = مرشح_المستويات;
+عام مرادف mipmap_filter.none = مرشح_المستويات.بلا;
+عام مرادف mipmap_filter.nearest = مرشح_المستويات.أقرب;
+عام مرادف mipmap_filter.linear = مرشح_المستويات.خطي;
+عام مرادف address_mode = التفاف;
+عام مرادف address_mode.clamp_to_edge = التفاف.حافة;
+عام مرادف address_mode.repeat = التفاف.تكرار;
+عام مرادف address_mode.mirror_repeat = التفاف.مرآة;
+عام مرادف texture_kind = نوع_نسيج;
+عام مرادف texture_kind.two_dimensional = نوع_نسيج.ثنائي;
+عام مرادف texture_kind.array = نوع_نسيج.طبقات;
+عام مرادف texture_kind.cube = نوع_نسيج.مكعب;
+عام مرادف sample_type = نوع_عينة;
+عام مرادف sample_type.color = نوع_عينة.لون;
+عام مرادف sample_type.depth = نوع_عينة.عمق;
+عام مرادف sample_type.integer = نوع_عينة.صحيح;
+عام مرادف update_kind = نوع_تحديث;
+عام مرادف update_kind.fixed = نوع_تحديث.ثابت;
+عام مرادف update_kind.updatable = نوع_تحديث.محدث;
+عام مرادف update_kind.streaming = نوع_تحديث.متدفق;
+عام مرادف buffer_usage = استعمال_مخزن;
+عام مرادف buffer_usage.vertex = استعمال_مخزن.رؤوس;
+عام مرادف buffer_usage.index = استعمال_مخزن.فهارس;
+عام مرادف buffer_usage.uniform = استعمال_مخزن.بيانات_ثابتة;
+عام مرادف buffer_usage.storage = استعمال_مخزن.تخزين;
+عام مرادف load_action = بداية_الهدف;
+عام مرادف load_action.load = بداية_الهدف.حمل;
+عام مرادف load_action.clear = بداية_الهدف.امسح;
+عام مرادف load_action.discard = بداية_الهدف.أهمل;
+عام مرادف store_action = نهاية_الهدف;
+عام مرادف store_action.store = نهاية_الهدف.احفظ;
+عام مرادف store_action.discard = نهاية_الهدف.أهمل;
+عام مرادف resource_kind = نوع_مورد;
+عام مرادف resource_kind.buffer = نوع_مورد.مخزن;
+عام مرادف resource_kind.texture = نوع_مورد.نسيج;
+عام مرادف resource_kind.sampler = نوع_مورد.مأخذ;
+عام مرادف resource_kind.shader = نوع_مورد.مظلل;
+عام مرادف resource_kind.pipeline = نوع_مورد.خط;
+عام مرادف resource_kind.surface = نوع_مورد.سطح;

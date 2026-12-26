@@ -1,0 +1,8 @@
+// The language of the messages of errors.
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+عام تعداد لغة_الرسائل { العربية، الإنجليزية }
+
+عام مرادف message_language = لغة_الرسائل;
+عام مرادف message_language.arabic = لغة_الرسائل.العربية;
+عام مرادف message_language.english = لغة_الرسائل.الإنجليزية;

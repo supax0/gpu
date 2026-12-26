@@ -1,0 +1,50 @@
+// What a device can do. The fixed numbers are what every backend has at least, so that a program that keeps to them
+// runs everywhere: OpenGL ES 3.0 (table 6.28 and after) promises 4 color targets, 12 uniform blocks and 16 textures in
+// a stage, and Direct3D 11 has the largest offsets to fit.
+استورد رسوميات.حالات;
+
+// Slots for bindings, the same for all shaders.
+عام ليكن أماكن_البيانات: عدد = 8;
+عام ليكن أماكن_النسج: عدد = 16;
+عام ليكن أماكن_التخزين: عدد = 8;
+عام ليكن أماكن_مخازن_الرؤوس: عدد = 8;
+عام ليكن أقصى_خصائص: عدد = 16;
+// Metal takes at most this many bytes with a command (metal, encoder, set_vertex_bytes); larger data goes in a buffer.
+عام ليكن أقصى_بيانات_مباشرة: عدد = 4096;
+// The smallest limit on a stride in the three (OpenGL ES 3.1, MAX_VERTEX_ATTRIB_STRIDE).
+عام ليكن أقصى_خطوة: عدد = 2048;
+
+@@اشتق(استنساخ)
+عام بنية حدود_جهاز {
+    خلفية: نوع_خلفية،
+    البطاقة: نص،
+    حد_النسيج: عدد،
+    حد_الطبقات: عدد،
+    حد_الأهداف: عدد،
+    // The numbers of samples that every color format and depth32_float can have: the sum of those of 2, 4 and 8.
+    عينات: عدد،
+    حد_البيانات_الثابتة: عدد،
+    حد_التباين: عدد،
+    الحساب: منطقي،
+    حد_المجموعات: عدد
+}
+
+نفذ حدود_جهاز {
+    عام عرف الخلفية مرادف backend(هذا: &الذات): نوع_خلفية { أرجع هذا.خلفية; }
+    // The name of the card, as its driver gives it.
+    عام عرف اسم_البطاقة مرادف card_name(هذا: &الذات): &نص { أرجع &هذا.البطاقة; }
+    عام عرف أقصى_نسيج مرادف largest_texture(هذا: &الذات): عدد { أرجع هذا.حد_النسيج; }
+    عام عرف أقصى_طبقات مرادف most_layers(هذا: &الذات): عدد { أرجع هذا.حد_الطبقات; }
+    عام عرف أقصى_أهداف مرادف most_color_targets(هذا: &الذات): عدد { أرجع هذا.حد_الأهداف; }
+    عام عرف أقصى_بيانات_ثابتة مرادف largest_uniform_buffer(هذا: &الذات): عدد { أرجع هذا.حد_البيانات_الثابتة; }
+    عام عرف أقصى_تباين مرادف most_anisotropy(هذا: &الذات): عدد { أرجع هذا.حد_التباين; }
+    عام عرف يحسب مرادف can_compute(هذا: &الذات): منطقي { أرجع هذا.الحساب; }
+    // The most groups in one direction of a dispatch.
+    عام عرف أقصى_مجموعات مرادف most_workgroups(هذا: &الذات): عدد { أرجع هذا.حد_المجموعات; }
+
+    عام عرف يدعم_عينات مرادف supports_samples(هذا: &الذات، العدد: عدد): منطقي {
+        أرجع العدد == 1 || (العدد == 2 || العدد == 4 || العدد == 8) && (هذا.عينات & العدد) != 0;
+    }
+}
+
+عام مرادف device_limits = حدود_جهاز;
