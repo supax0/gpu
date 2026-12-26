@@ -1,0 +1,12 @@
+// What the examples ask of a window, on every system.
+استورد رسوميات.نوافذ;
+
+عام سمة نافذة_نظام {
+    // Takes what has happened, and tells whether the window is still open.
+    عرف استمر_فيها(هذا: &متغير الذات): منطقي;
+    // Its size in pixels, which is 0 while it is hidden.
+    عرف الحجم(هذا: &الذات): (عدد، عدد);
+    // How many pixels a unit is.
+    عرف المقياس(هذا: &الذات): ع32;
+    عرف المقابض(هذا: &الذات): نافذة_أصلية;
+}

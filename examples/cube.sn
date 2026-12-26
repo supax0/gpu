@@ -1,0 +1,175 @@
+// A lit cube that turns: vertices and indices, matrices, and a depth that hides what is behind the near side. The
+// shader has three sources, one for each language.
+import std.io.stdio.println;
+import gpu;
+import "window/window.sn";
+
+let opengl_vertices: string = «
+layout(location = 0) in vec3 place;
+layout(location = 1) in vec3 normal;
+layout(std140) uniform Scene { mat4 to_screen; mat4 to_world; };
+out vec3 v_normal;
+
+void main() {
+    v_normal = (to_world * vec4(normal, 0.0)).xyz;
+    gl_Position = gpu_position(to_screen * vec4(place, 1.0));
+}
+»;
+
+let opengl_pixels: string = «
+in vec3 v_normal;
+layout(location = 0) out vec4 color;
+
+void main() {
+    float light = max(dot(normalize(v_normal), normalize(vec3(0.4, 0.8, 0.6))), 0.0);
+    color = vec4(vec3(0.95, 0.62, 0.18) * (0.2 + 0.8 * light), 1.0);
+}
+»;
+
+let direct3d_code: string = «
+cbuffer Scene : register(b0) { float4x4 to_screen; float4x4 to_world; };
+
+struct Varying { float4 position : SV_Position; float3 normal : NORMAL; };
+
+Varying vertex_main(float3 place : LOC0, float3 normal : LOC1) {
+    Varying result;
+    result.position = mul(to_screen, float4(place, 1.0));
+    result.normal = mul(to_world, float4(normal, 0.0)).xyz;
+    return result;
+}
+
+float4 fragment_main(Varying input) : SV_Target0 {
+    float light = max(dot(normalize(input.normal), normalize(float3(0.4, 0.8, 0.6))), 0.0);
+    return float4(float3(0.95, 0.62, 0.18) * (0.2 + 0.8 * light), 1.0);
+}
+»;
+
+let metal_code: string = «
+#include <metal_stdlib>
+using namespace metal;
+
+struct Scene { float4x4 to_screen; float4x4 to_world; };
+struct Corner { float3 place [[attribute(0)]]; float3 normal [[attribute(1)]]; };
+struct Varying { float4 position [[position]]; float3 normal; };
+
+vertex Varying vertex_main(Corner input [[stage_in]], constant Scene& scene [[buffer(0)]]) {
+    Varying result;
+    result.position = scene.to_screen * float4(input.place, 1.0);
+    result.normal = (scene.to_world * float4(input.normal, 0.0)).xyz;
+    return result;
+}
+
+fragment float4 fragment_main(Varying input [[stage_in]]) {
+    float light = max(dot(normalize(input.normal), normalize(float3(0.4, 0.8, 0.6))), 0.0);
+    return float4(float3(0.95, 0.62, 0.18) * (0.2 + 0.8 * light), 1.0);
+}
+»;
+
+// Four vertices for each face: a place and a direction. Seen from outside they go counterclockwise.
+def cube(): (vector f32, vector int) {
+    let vertices: mutable vector f32 = [];
+    let indices: mutable vector int = [];
+    for axis in 0..3 {
+        for turn in 0..2 {
+            let side: f32 = if (turn == 0) { 1.0 } else { -1.0 };
+            let first: int = length(vertices) / 6;
+            let corners: vector(f32, f32) = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+            for corner in &corners {
+                let (across, down): (f32, f32) = *corner;
+                let place: mutable vector f32 = [0.0, 0.0, 0.0];
+                let direction: mutable vector f32 = [0.0, 0.0, 0.0];
+                place[axis] := side;
+                place[(axis + 1) % 3] := across * side;
+                place[(axis + 2) % 3] := down;
+                direction[axis] := side;
+                for value in &place { append(vertices, *value); }
+                for value in &direction { append(vertices, *value); }
+            }
+            for index in [0, 1, 2, 0, 2, 3] { append(indices, first + index); }
+        }
+    }
+    return (vertices, indices);
+}
+
+def depth_texture(device: &mutable device, width: int, height: int): result texture, gpu_error {
+    return device.create_texture(&new_texture_options(width, height, texture_format.depth32_float()).render_target());
+}
+
+def run(window: &mutable example_window): result bool, gpu_error {
+    let device: mutable device = open_device(new_device_options().for_window(window.handles()).allow_software())?;
+    let (width, height): (int, int) = window.size();
+    let surface: mutable surface = device.create_surface(&window.handles(), width, height, true)?;
+    let depth: mutable texture = depth_texture(&mutable device, width, height)?;
+
+    let (values, numbers): (vector f32, vector int) = cube();
+    let vertex_bytes: vector u8 = bytes_from_floats(&values);
+    let index_bytes: vector u8 = bytes_from_indices16(&numbers);
+    let vertices: buffer = device.create_buffer(
+        &new_buffer_options(buffer_usage.vertex(), length(vertex_bytes)), &vertex_bytes
+    )?;
+    let indices: buffer = device.create_buffer(
+        &new_buffer_options(buffer_usage.index(), length(index_bytes)), &index_bytes
+    )?;
+    let shader: shader = device.create_shader(&new_shader_options()
+        .uniforms(0, &"Scene", 128)
+        .metal(&metal_code)
+        .direct3d(&direct3d_code)
+        .opengl(&opengl_vertices, &opengl_pixels))?;
+    let pipeline: pipeline = device.create_pipeline(&shader, new_pipeline_options()
+        .vertex_buffer(24, false)
+        .attribute(0, vertex_format.float3(), 0)
+        .attribute(1, vertex_format.float3(), 12)
+        .color_target(surface.format())
+        .depth(texture_format.depth32_float(), compare_function.less(), true)
+        .culling(cull_mode.back(), front_face.counter_clockwise()))?;
+
+    let eye: vector4 = point_in_space(0.0, 2.0, 5.0);
+    let view: matrix4 = look_at_matrix(&eye, &point_in_space(0.0, 0.0, 0.0), &direction_in_space(0.0, 1.0, 0.0));
+    let clock: mutable frame_clock = new_frame_clock();
+    while (window.goes_on()) {
+        clock.tick();
+        let (width, height): (int, int) = window.size();
+        if (width == 0 || height == 0) { continue; };
+        device.resize_surface(&mutable surface, width, height)?;
+        if (depth.width() != width || depth.height() != height) {
+            depth := depth_texture(&mutable device, width, height)?;
+        };
+
+        let angle: f32 = clock.elapsed() as f32;
+        let world: matrix4 = rotation_y_matrix(angle).after(&rotation_x_matrix(angle * 0.6));
+        let perspective: matrix4 = perspective_matrix(0.8, width as f32 / height as f32, 0.1, 50.0);
+        let data: mutable byte_writer = new_byte_writer();
+        perspective.after(&view).after(&world).write(&mutable data);
+        world.write(&mutable data);
+
+        let frame: pass_options = new_pass_options()
+            .clear(surface.target(), new_color_value(0.09, 0.10, 0.14, 1.0))
+            .clear_depth(depth.target(), 1.0, 0);
+        let pass: mutable render_pass = match device.begin_pass(frame) with
+        | ok(opened) -> opened
+        | err(error) -> { return err(error); };
+        pass.set_pipeline(&pipeline);
+        pass.set_vertex_buffer(0, &vertices, 0);
+        pass.set_index_buffer(&indices, index_format.uint16(), 0);
+        pass.set_uniforms(0, data.bytes());
+        pass.draw_indexed(0, 36);
+        pass.end()?;
+        device.present(&surface)?;
+    }
+    return ok(true);
+}
+
+def main(): int {
+    let window: mutable example_window = match open_example_window(&"A lit cube", 720, 540) with
+    | some(opened) -> opened
+    | none -> {
+        println("There is no screen here.");
+        return 1;
+    };
+    return match run(&mutable window) with
+    | ok(_) -> 0
+    | err(error) -> {
+        println(error.message(message_language.english()));
+        1
+    };
+}

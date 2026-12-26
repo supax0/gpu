@@ -1,0 +1,134 @@
+// Twenty thousand sprites turn and move in a world wider than the window, and a camera follows one of them. All of
+// them are one draw.
+import std.num.f32;
+import std.io.stdio.println;
+import graphics.color;
+import graphics.image;
+import graphics.rectangle;
+import gpu;
+import "window/window.sn";
+
+let count: int = 20000;
+let world_side: f32 = 3000.0;
+let step: f64 = 0.01;
+
+@@derive(Copy, Clone)
+struct body { x: f32, y: f32, x_speed: f32, y_speed: f32, turn: f32, shape: int }
+
+// A sheet with four shapes, 32 pixels each.
+def sheet(): image {
+    let sheet: mutable image = new_image(128, 32);
+    for y in 0..32 {
+        for x in 0..128 {
+            let across: f32 = (x % 32) as f32 - 15.5;
+            let down: f32 = y as f32 - 15.5;
+            let distance: f32 = match x / 32 with
+            | 0 -> hypot_f32(across, down)
+            | 1 -> max_f32(abs_f32(across), abs_f32(down)) + 2.0
+            | 2 -> (abs_f32(across) + abs_f32(down)) * 0.95
+            | _ -> abs_f32(hypot_f32(across, down) - 10.0) + 10.0;
+            let coverage: f32 = min_f32(max_f32(15.0 - distance, 0.0), 1.0);
+            sheet.set_pixel(x, y, color_from_hex(0xFFFFFF).with_opacity(coverage));
+        }
+    }
+    return sheet;
+}
+
+def make_bodies(): vector body {
+    let made: mutable vector body = [];
+    for i in 0..count {
+        // Scattered places without a generator of random numbers: multiples of an irrational number.
+        let number: f32 = i as f32;
+        let across: f32 = number * 0.754877 - floor_f32(number * 0.754877);
+        let down: f32 = number * 0.569840 - floor_f32(number * 0.569840);
+        append(made, {
+            x: across * world_side,
+            y: down * world_side,
+            x_speed: (down - 0.5) * 240.0,
+            y_speed: (across - 0.5) * 240.0,
+            turn: number,
+            shape: i % 4
+        });
+    }
+    return made;
+}
+
+def move_bodies(bodies: &mutable vector body): unit {
+    let seconds: f32 = step as f32;
+    for i in 0..length(*bodies) {
+        let body: mutable body = (*bodies)[i];
+        if (body.x < 0.0 && body.x_speed < 0.0 || body.x > world_side && body.x_speed > 0.0) {
+            body.x_speed := -body.x_speed;
+        };
+        if (body.y < 0.0 && body.y_speed < 0.0 || body.y > world_side && body.y_speed > 0.0) {
+            body.y_speed := -body.y_speed;
+        };
+        body.x := body.x + body.x_speed * seconds;
+        body.y := body.y + body.y_speed * seconds;
+        body.turn := body.turn + seconds;
+        (*bodies)[i] := body;
+    }
+}
+
+def run(window: &mutable example_window): result bool, gpu_error {
+    let device: mutable device = open_device(new_device_options().for_window(window.handles()).allow_software())?;
+    let (width, height): (int, int) = window.size();
+    let surface: mutable surface = device.create_surface(&window.handles(), width, height, true)?;
+    let painter: mutable sprite_painter = new_sprite_painter(&mutable device, surface.format(), filter.linear())?;
+    let shapes: texture = texture_from_image(&mutable device, &sheet())?;
+    let sheet: int = painter.add_sheet(shapes);
+    let colors: vector color = [
+        color_from_hex(0xF59E0B), color_from_hex(0x10B981), color_from_hex(0x38BDF8), color_from_hex(0xFB7185)
+    ];
+
+    let bodies: mutable vector body = make_bodies();
+    let camera: mutable camera = new_camera(bodies[0].x, bodies[0].y);
+    let clock: mutable frame_clock = new_frame_clock();
+    while (window.goes_on()) {
+        let seconds: f32 = clock.tick() as f32;
+        for _index in 0..clock.steps(step) { move_bodies(&mutable bodies); }
+        let (width, height): (int, int) = window.size();
+        if (width == 0 || height == 0) { continue; };
+        device.resize_surface(&mutable surface, width, height)?;
+
+        camera.follow(bodies[0].x, bodies[0].y, 0.3, seconds);
+        camera.set_zoom(1.0 + 0.4 * sin_f32(clock.elapsed() as f32 * 0.5));
+        painter.begin();
+        for body in &bodies {
+            let part: rectangle = new_rectangle((body.shape * 32) as f32, 0.0, 32.0, 32.0);
+            painter.add(sheet, &new_sprite(body.x, body.y, 20.0, 20.0)
+                .part(part)
+                .rotation(body.turn)
+                .tint(colors[body.shape]));
+        }
+        painter.prepare(&mutable device)?;
+
+        let frame: pass_options = new_pass_options()
+            .clear(surface.target(), new_color_value(0.06, 0.07, 0.10, 1.0));
+        let pass: mutable render_pass = match device.begin_pass(frame) with
+        | ok(opened) -> opened
+        | err(error) -> { return err(error); };
+        let (view_width, view_height): (f32, f32) = (width as f32, height as f32);
+        painter.draw(
+            &mutable pass, &camera.view(view_width, view_height), view_width, view_height
+        );
+        pass.end()?;
+        device.present(&surface)?;
+    }
+    return ok(true);
+}
+
+def main(): int {
+    let window: mutable example_window = match open_example_window(&"Twenty thousand sprites", 960, 640) with
+    | some(opened) -> opened
+    | none -> {
+        println("There is no screen here.");
+        return 1;
+    };
+    return match run(&mutable window) with
+    | ok(_) -> 0
+    | err(error) -> {
+        println(error.message(message_language.english()));
+        1
+    };
+}

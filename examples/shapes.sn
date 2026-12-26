@@ -1,0 +1,94 @@
+// A window with shapes and Arabic text, all drawn by the card: a shadow, a gradient, a border and a path, and a wheel
+// that turns.
+import std.io.stdio.println;
+import std.fs.read_file;
+import graphics.color;
+import graphics.path;
+import graphics.rectangle;
+import text_layout.digits;
+import text_layout.lines;
+import text_layout.font_collection;
+import gpu;
+import "window/window.sn";
+
+def wheel(): path {
+    let path: mutable path = new_path();
+    path.arc(0.0, 0.0, 60.0, 0.0, 1.0);
+    path.close();
+    for i in 0..8 {
+        let spoke: transform = rotation(i as f32 * 0.785398);
+        let (x1, y1): (f32, f32) = spoke.apply(14.0, 0.0);
+        let (x2, y2): (f32, f32) = spoke.apply(56.0, 0.0);
+        path.move_to(x1, y1);
+        path.line_to(x2, y2);
+    }
+    return path;
+}
+
+def draw_card(painter: &mutable gpu_painter, seconds: f64): unit {
+    let panel: rectangle = new_rectangle(40.0, 40.0, 560.0, 200.0);
+    painter.draw_shadow(&panel, 20.0, 28.0, 10.0, color_from_argb(0x40000000), false);
+    let sunset: gradient = linear_gradient(40.0, 40.0, 600.0, 240.0)
+        .stop(0.0, color_from_hex(0x0F766E))
+        .stop(1.0, color_from_hex(0x1D4ED8));
+    painter.fill_rectangle_with_gradient(&panel, 20.0, &sunset);
+    painter.stroke_rectangle(&new_rectangle(52.0, 52.0, 536.0, 176.0), 12.0, 1.5, color_from_argb(0x60FFFFFF));
+
+    painter.push_transform(&translation(130.0, 340.0).after(&rotation((seconds * 0.6) as f32)));
+    painter.stroke_path(&wheel(), 0.0, 0.0, 5.0, color_from_hex(0xB45309));
+    painter.pop_transform();
+
+    // What is in the layer is transparent together, so the overlap of the two circles does not show.
+    painter.push_layer(&new_rectangle(260.0, 270.0, 340.0, 150.0), 0.6);
+    painter.fill_rectangle(&new_rectangle(280.0, 280.0, 120.0, 120.0), 60.0, color_from_hex(0xBE123C));
+    painter.fill_rectangle(&new_rectangle(350.0, 280.0, 120.0, 120.0), 60.0, color_from_hex(0xBE123C));
+    painter.pop_layer();
+}
+
+def run(window: &mutable example_window, fonts: &mutable font_collection): result bool, gpu_error {
+    let device: mutable device = open_device(new_device_options().for_window(window.handles()).allow_software())?;
+    let (width, height): (int, int) = window.size();
+    let surface: mutable surface = device.create_surface(&window.handles(), width, height, true)?;
+    let painter: mutable gpu_painter = new_gpu_painter();
+    let text: mutable text_painter = new_text_painter();
+    let options: text_options = new_text_options(34.0).width(480.0).right_to_left(true);
+    let lines: text_lines = layout_text(fonts, &code_points_of(&"هذا النص ترسمه بطاقة الرسوميات، كما ترسم ما حوله."), &options);
+    let clock: mutable frame_clock = new_frame_clock();
+    while (window.goes_on()) {
+        clock.tick();
+        let (width, height): (int, int) = window.size();
+        if (width == 0 || height == 0) { continue; };
+        device.resize_surface(&mutable surface, width, height)?;
+
+        let scale: f32 = window.scale();
+        painter.begin_frame(width as f32 / scale, height as f32 / scale, scale);
+        painter.fill_rectangle(
+            &new_rectangle(0.0, 0.0, width as f32 / scale, height as f32 / scale), 0.0, color_from_hex(0xF5F5F4)
+        );
+        draw_card(&mutable painter, clock.elapsed());
+        text.draw_lines(&mutable painter, fonts, &lines, 80.0, 90.0, 34.0, color_from_hex(0xFFFFFF));
+        painter.end_frame(&mutable device, &surface.target())?;
+        device.present(&surface)?;
+    }
+    return ok(true);
+}
+
+def main(): int {
+    let fonts: mutable font_collection = new_font_collection();
+    match read_bytes("tests/fixtures/IBMPlexSansArabic-Regular.ttf") with
+    | ok(bytes) -> { fonts.add_font(bytes); }
+    | err(_) -> { fonts.use_system_fonts(); };
+    let window: mutable example_window = match open_example_window(&"Shapes and text", 640, 440) with
+    | some(opened) -> opened
+    | none -> {
+        println("There is no screen here.");
+        return 1;
+    };
+    return match run(&mutable window, &mutable fonts) with
+    | ok(_) -> 0
+    | err(error) -> {
+        // A program goes back to drawing in memory here.
+        println(error.message(message_language.english()));
+        1
+    };
+}
