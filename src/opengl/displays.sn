@@ -1,0 +1,520 @@
+// Contexts of OpenGL through EGL: the connection to the screen, the context, and what a window is drawn on. The order
+// of the attempts follows glutin (glutin 0.32, src/api/egl/display and context) and wgpu-hal 24 (src/gles/egl). The
+// numbers were read in the registry of Khronos (egl.xml) and in its headers (egl, eglext), and the two agree.
+استورد المكتبة.نصوص.من_بايتات;
+استورد المكتبة.واجهة_سي.نص_سي;
+استورد رسوميات.أخطاء;
+استورد رسوميات.نوافذ;
+استورد رسوميات.ذاكرة;
+استورد رسوميات.مكتبات;
+استورد رسوميات.نداءات;
+
+ليكن EGL_NONE: ص32 = 0x3038;
+ليكن EGL_SURFACE_TYPE: ص32 = 0x3033;
+ليكن EGL_WINDOW_BIT: ص32 = 0x0004;
+ليكن EGL_PBUFFER_BIT: ص32 = 0x0001;
+ليكن EGL_RED_SIZE: ص32 = 0x3024;
+ليكن EGL_GREEN_SIZE: ص32 = 0x3023;
+ليكن EGL_BLUE_SIZE: ص32 = 0x3022;
+ليكن EGL_RENDERABLE_TYPE: ص32 = 0x3040;
+ليكن EGL_OPENGL_BIT: ص32 = 0x0008;
+ليكن EGL_OPENGL_ES3_BIT: ص32 = 0x0040;
+ليكن EGL_NATIVE_VISUAL_ID: ص32 = 0x302E;
+ليكن EGL_OPENGL_API: ط64 = 0x30A2;
+ليكن EGL_OPENGL_ES_API: ط64 = 0x30A0;
+ليكن EGL_CONTEXT_MAJOR_VERSION: ص32 = 0x3098;
+ليكن EGL_CONTEXT_MINOR_VERSION: ص32 = 0x30FB;
+ليكن EGL_CONTEXT_OPENGL_PROFILE_MASK: ص32 = 0x30FD;
+ليكن EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT: ص32 = 0x0001;
+ليكن EGL_CONTEXT_OPENGL_ROBUST_ACCESS: ص32 = 0x31B2;
+ليكن EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT: ص32 = 0x30BF;
+ليكن EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY: ص32 = 0x31BD;
+ليكن EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT: ص32 = 0x3138;
+ليكن EGL_LOSE_CONTEXT_ON_RESET: ص32 = 0x31BF;
+ليكن EGL_WIDTH: ص32 = 0x3057;
+ليكن EGL_HEIGHT: ص32 = 0x3056;
+ليكن EGL_EXTENSIONS: ط64 = 0x3055;
+ليكن EGL_BAD_NATIVE_WINDOW: ط64 = 0x300B;
+ليكن EGL_BAD_SURFACE: ط64 = 0x300D;
+ليكن EGL_CONTEXT_LOST: ط64 = 0x300E;
+ليكن EGL_PLATFORM_X11_KHR: ط64 = 0x31D5;
+ليكن EGL_PLATFORM_WAYLAND_KHR: ط64 = 0x31D8;
+ليكن EGL_PLATFORM_SURFACELESS_MESA: ط64 = 0x31DD;
+ليكن EGL_PLATFORM_DEVICE_EXT: ط64 = 0x313F;
+ليكن EGL_TRACK_REFERENCES_KHR: ط64 = 0x3352;
+
+@@اشتق(نسخ، استنساخ)
+بنية دوال_إيجل {
+    eglGetDisplay: ط64،
+    eglInitialize: ط64،
+    eglTerminate: ط64،
+    eglBindAPI: ط64،
+    eglChooseConfig: ط64،
+    eglGetConfigAttrib: ط64،
+    eglCreateContext: ط64،
+    eglDestroyContext: ط64،
+    eglCreatePbufferSurface: ط64،
+    eglCreateWindowSurface: ط64،
+    eglDestroySurface: ط64،
+    eglMakeCurrent: ط64،
+    eglSwapBuffers: ط64،
+    eglSwapInterval: ط64،
+    eglQueryString: ط64،
+    eglGetError: ط64،
+    eglGetCurrentContext: ط64
+}
+
+// The library of EGL with that of the version of OpenGL, which has the functions that an old EGL does not give.
+عام بنية مكتبة_عرض { الجلب: ط64، الرسم: اختياري مكتبة_نظام }
+
+نفذ مكتبة_عرض {
+    // The address of a function of OpenGL or of an extension of EGL, or 0.
+    عام عرف ابحث_عن(هذا: &الذات، الاسم: &نصي): ط64 {
+        ليكن البايتات: متجه ط8 = بايتات_منتهية_بصفر_من_نص(استنسخ(الاسم));
+        ليكن العنوان: ط64 = ناد1(هذا.الجلب، عنوان_البايتات(&البايتات));
+        إذا (العنوان != 0) { أرجع العنوان; };
+        أرجع طابق هذا.الرسم مع | موجود(الرسم) -> الرسم.عنوان_دالة(الاسم) | لا_شيء -> 0;
+    }
+
+    // The same, and the name goes to `missing` when there is none.
+    عام عرف دالة_لازمة(هذا: &الذات، الاسم: &نصي، الناقص: &متغير نص): ط64 {
+        ليكن العنوان: ط64 = هذا.ابحث_عن(الاسم);
+        إذا (العنوان == 0) { *الناقص := انسخ_نص(الاسم); };
+        أرجع العنوان;
+    }
+}
+
+@@اشتق(نسخ، استنساخ، تساوي_جزئي، تساوي)
+تعداد منصة { بلا_نافذة، إكس11، ويلاند }
+
+// What a window is drawn on. `wl_egl_window` is 0 on X11.
+عام بنية نافذة_شاشة { السطح: ط64، نافذة_ويلاند: ط64، الفترة: عدد }
+
+// The context, and all that it was made from. It frees them in the opposite order.
+عام بنية شاشة {
+    المكتبة: مكتبة_عرض،
+    الدوال: دوال_إيجل،
+    عرض: ط64،
+    التكوين: ط64،
+    السياق: ط64،
+    // A picture of one pixel, for systems that make no context current without one.
+    القاعدة: ط64،
+    المنصة: منصة،
+    الاتصال: ط64،
+    المظهر: طبيعي،
+    ينهي_العرض: منطقي
+}
+
+نفذ إسقاط لكل شاشة {
+    عرف أسقط(هذا: &متغير الذات): فراغ {
+        ناد4(هذا.الدوال.eglMakeCurrent، هذا.عرض، 0، 0، 0);
+        إذا (هذا.القاعدة != 0) { ناد2(هذا.الدوال.eglDestroySurface، هذا.عرض، هذا.القاعدة); };
+        إذا (هذا.السياق != 0) { ناد2(هذا.الدوال.eglDestroyContext، هذا.عرض، هذا.السياق); };
+        // EGL gives everyone the same display for a connection, so ending one that is not counted would end it for the
+        // other users in the program (glutin, src/api/egl/display 700). It is then left to the end of the program.
+        إذا (هذا.ينهي_العرض) { ناد1(هذا.الدوال.eglTerminate، هذا.عرض); };
+    }
+}
+
+// Whether a truth value of 32 bits is not 0.
+عرف تحقق(القيمة: ط64): منطقي { أرجع (القيمة & 0xFFFFFFFF) != 0; }
+
+// Whether a list of names apart by spaces has this one.
+عرف هل_فيها(القائمة: &نص، الاسم: &نصي): منطقي {
+    ليكن المطلوب: متجه ط8 = بايتات_من_نص(انسخ_نص(الاسم));
+    ليكن الكلمة: متغير متجه ط8 = [];
+    لكل البايت في بايتات_من_نص(استنسخ(القائمة)) {
+        إذا (البايت == 32) {
+            إذا (الكلمة == المطلوب) { أرجع صواب; };
+            الكلمة := [];
+        } وإلا {
+            ألحق(الكلمة، البايت);
+        };
+    }
+    أرجع الكلمة == المطلوب;
+}
+
+// The visual that windows of X11 have when they are not given another: that of the screen. The signatures are those of
+// Xlib in the bindings x11-dl 2.21 (src/xlib 176, 179 and 760).
+عرف مظهر_الشاشة(الاتصال: ط64): طبيعي {
+    طابق افتح_مكتبة_نظام(["libX11.so.6"، "libX11.so"]) مع
+    | لا_شيء -> { أرجع 0; }
+    | موجود(المكتبة_المفتوحة) -> {
+        ليكن الشاشة_الأولى: ط64 = المكتبة_المفتوحة.عنوان_دالة(&"XDefaultScreen");
+        ليكن المظهر: ط64 = المكتبة_المفتوحة.عنوان_دالة(&"XDefaultVisual");
+        ليكن الرقم: ط64 = المكتبة_المفتوحة.عنوان_دالة(&"XVisualIDFromVisual");
+        إذا (الشاشة_الأولى == 0 || المظهر == 0 || الرقم == 0) { أرجع 0; };
+        ليكن الشاشة: ط64 = ناد1(الشاشة_الأولى، الاتصال) & 0xFFFFFFFF;
+        أرجع ناد1(الرقم، ناد2(المظهر، الاتصال، الشاشة)) مثل طبيعي;
+    };
+}
+
+عرف حمل_إيجل(): نتيجة(دوال_إيجل، ط64)، خطأ_رسوميات {
+    ليكن المكتبة_المفتوحة: مكتبة_نظام = طابق افتح_مكتبة_نظام(["libEGL.so.1"، "libEGL.so"]) مع
+    | موجود(المفتوحة) -> المفتوحة
+    | لا_شيء -> { أرجع فشل(خطأ_رسوميات.لا_جهاز("libEGL.so.1 is missing")); };
+    ليكن الجلب: ط64 = المكتبة_المفتوحة.عنوان_دالة(&"eglGetProcAddress");
+    ليكن الدوال: دوال_إيجل = {
+        eglGetDisplay: المكتبة_المفتوحة.عنوان_دالة(&"eglGetDisplay")،
+        eglInitialize: المكتبة_المفتوحة.عنوان_دالة(&"eglInitialize")،
+        eglTerminate: المكتبة_المفتوحة.عنوان_دالة(&"eglTerminate")،
+        eglBindAPI: المكتبة_المفتوحة.عنوان_دالة(&"eglBindAPI")،
+        eglChooseConfig: المكتبة_المفتوحة.عنوان_دالة(&"eglChooseConfig")،
+        eglGetConfigAttrib: المكتبة_المفتوحة.عنوان_دالة(&"eglGetConfigAttrib")،
+        eglCreateContext: المكتبة_المفتوحة.عنوان_دالة(&"eglCreateContext")،
+        eglDestroyContext: المكتبة_المفتوحة.عنوان_دالة(&"eglDestroyContext")،
+        eglCreatePbufferSurface: المكتبة_المفتوحة.عنوان_دالة(&"eglCreatePbufferSurface")،
+        eglCreateWindowSurface: المكتبة_المفتوحة.عنوان_دالة(&"eglCreateWindowSurface")،
+        eglDestroySurface: المكتبة_المفتوحة.عنوان_دالة(&"eglDestroySurface")،
+        eglMakeCurrent: المكتبة_المفتوحة.عنوان_دالة(&"eglMakeCurrent")،
+        eglSwapBuffers: المكتبة_المفتوحة.عنوان_دالة(&"eglSwapBuffers")،
+        eglSwapInterval: المكتبة_المفتوحة.عنوان_دالة(&"eglSwapInterval")،
+        eglQueryString: المكتبة_المفتوحة.عنوان_دالة(&"eglQueryString")،
+        eglGetError: المكتبة_المفتوحة.عنوان_دالة(&"eglGetError")،
+        eglGetCurrentContext: المكتبة_المفتوحة.عنوان_دالة(&"eglGetCurrentContext")
+    };
+    ليكن اللازمة: متجه ط64 = [
+        الجلب،
+        الدوال.eglGetDisplay،
+        الدوال.eglInitialize،
+        الدوال.eglTerminate،
+        الدوال.eglBindAPI،
+        الدوال.eglChooseConfig،
+        الدوال.eglGetConfigAttrib،
+        الدوال.eglCreateContext،
+        الدوال.eglDestroyContext،
+        الدوال.eglCreatePbufferSurface،
+        الدوال.eglCreateWindowSurface،
+        الدوال.eglDestroySurface،
+        الدوال.eglMakeCurrent،
+        الدوال.eglSwapBuffers،
+        الدوال.eglSwapInterval،
+        الدوال.eglQueryString،
+        الدوال.eglGetError،
+        الدوال.eglGetCurrentContext
+    ];
+    لكل العنوان في &اللازمة {
+        إذا (*العنوان == 0) { أرجع فشل(خطأ_رسوميات.لا_جهاز("libEGL is older than 1.4")); };
+    }
+    أرجع نجح((الدوال، الجلب));
+}
+
+// An opened display, its version, and whether it counts who uses it.
+@@اشتق(نسخ، استنساخ)
+بنية عرض_مفتوح { عرض: ط64، الإصدار: عدد، يعد: منطقي }
+
+نفذ دوال_إيجل {
+    عرف الامتدادات(هذا: &الذات، العرض: ط64): نص {
+        أرجع اقرأ_نص_من_الذاكرة(ناد2(هذا.eglQueryString، العرض، EGL_EXTENSIONS));
+    }
+
+    عرف ابدأ_العرض(هذا: &الذات، العرض: ط64، يعد: منطقي): اختياري عرض_مفتوح {
+        إذا (العرض == 0) { أرجع لا_شيء; };
+        ليكن الأول: متغير ص32 = 0;
+        ليكن الثاني: متغير ص32 = 0;
+        ليكن مفتوح: ط64 = ناد3(
+            هذا.eglInitialize، العرض، عنوان_للكتابة(&متغير الأول)، عنوان_للكتابة(&متغير الثاني)
+        );
+        إذا (!تحقق(مفتوح)) { أرجع لا_شيء; };
+        أرجع موجود({ عرض: العرض، الإصدار: (الأول * 10 + الثاني) مثل عدد، يعد: يعد });
+    }
+
+    // eglGetPlatformDisplay, first with a count of its users, then without; or the older one of the extension.
+    عرف عرض_منصة(هذا: &الذات، المكتبة: &مكتبة_عرض، الرقم: ط64، الأصلي: ط64): اختياري عرض_مفتوح {
+        ليكن الجديدة: ط64 = المكتبة.ابحث_عن(&"eglGetPlatformDisplay");
+        إذا (الجديدة != 0) {
+            إذا (هل_فيها(&هذا.الامتدادات(0)، &"EGL_KHR_display_reference")) {
+                ليكن السمات: متجه ط64 = [EGL_TRACK_REFERENCES_KHR، 1، EGL_NONE مثل ط64];
+                ليكن العرض: ط64 = ناد3(الجديدة، الرقم، الأصلي، عنوان(&السمات[0]));
+                طابق هذا.ابدأ_العرض(العرض، صواب) مع
+                | موجود(المفتوح) -> { أرجع موجود(المفتوح); }
+                | لا_شيء -> { };
+            };
+            طابق هذا.ابدأ_العرض(ناد3(الجديدة، الرقم، الأصلي، 0)، خطأ) مع
+            | موجود(المفتوح) -> { أرجع موجود(المفتوح); }
+            | لا_شيء -> { };
+        };
+        ليكن القديمة: ط64 = المكتبة.ابحث_عن(&"eglGetPlatformDisplayEXT");
+        إذا (القديمة == 0) { أرجع لا_شيء; };
+        أرجع هذا.ابدأ_العرض(ناد3(القديمة، الرقم، الأصلي، 0)، خطأ);
+    }
+
+    // A display without a window: that of Mesa for it, then the first card, then the default one.
+    عرف عرض_بلا_نافذة(هذا: &الذات، المكتبة: &مكتبة_عرض): اختياري عرض_مفتوح {
+        ليكن الامتدادات: نص = هذا.الامتدادات(0);
+        إذا (هل_فيها(&الامتدادات، &"EGL_MESA_platform_surfaceless")) {
+            طابق هذا.عرض_منصة(المكتبة، EGL_PLATFORM_SURFACELESS_MESA، 0) مع
+            | موجود(المفتوح) -> { أرجع موجود(المفتوح); }
+            | لا_شيء -> { };
+        };
+        إذا (هل_فيها(&الامتدادات، &"EGL_EXT_platform_device")) {
+            ليكن السؤال: ط64 = المكتبة.ابحث_عن(&"eglQueryDevicesEXT");
+            ليكن البطاقة: متغير ط64 = 0;
+            ليكن العدد: متغير ص32 = 0;
+            إذا (السؤال != 0
+                && تحقق(ناد3(السؤال، 1، عنوان_للكتابة(&متغير البطاقة)، عنوان_للكتابة(&متغير العدد)))
+                && العدد > 0) {
+                طابق هذا.عرض_منصة(المكتبة، EGL_PLATFORM_DEVICE_EXT، البطاقة) مع
+                | موجود(المفتوح) -> { أرجع موجود(المفتوح); }
+                | لا_شيء -> { };
+            };
+        };
+        أرجع هذا.ابدأ_العرض(ناد1(هذا.eglGetDisplay، 0)، خطأ);
+    }
+
+    عرف سمة_تكوين(هذا: &الذات، العرض: ط64، التكوين: ط64، السمة: ص32): عدد {
+        ليكن القيمة: متغير ص32 = 0;
+        ناد4(هذا.eglGetConfigAttrib، العرض، التكوين، السمة مثل ط64، عنوان_للكتابة(&متغير القيمة));
+        أرجع (القيمة مثل عدد) & 0xFFFFFFFF;
+    }
+
+    // A configuration with 8 bits for each color, and on X11 with the visual of the window: the server refuses to join
+    // the two otherwise. The list starts with deeper colors, so the first one is not always it.
+    عرف اختر_تكوينا(هذا: &الذات، العرض: ط64، مدمج: منطقي، السطح: ص32، المظهر: طبيعي): ط64 {
+        ليكن السمات: متجه ص32 = [
+            EGL_RENDERABLE_TYPE،
+            إذا (مدمج) { EGL_OPENGL_ES3_BIT } وإلا { EGL_OPENGL_BIT }،
+            EGL_SURFACE_TYPE،
+            السطح،
+            EGL_RED_SIZE،
+            8،
+            EGL_GREEN_SIZE،
+            8،
+            EGL_BLUE_SIZE،
+            8،
+            EGL_NONE
+        ];
+        ليكن التكوينات: متغير متجه ط64 = [];
+        لكل _ في 0..256 { ألحق(التكوينات، 0); }
+        ليكن العدد: متغير ص32 = 0;
+        ليكن مقبول: ط64 = ناد5(
+            هذا.eglChooseConfig،
+            العرض،
+            عنوان(&السمات[0])،
+            عنوان_للكتابة(&متغير التكوينات[0])،
+            256،
+            عنوان_للكتابة(&متغير العدد)
+        );
+        إذا (!تحقق(مقبول)) { أرجع 0; };
+        لكل ف في 0..العدد مثل عدد {
+            ليكن التكوين: ط64 = التكوينات[ف];
+            ليكن يناسب: منطقي = هذا.سمة_تكوين(العرض، التكوين، EGL_RED_SIZE) == 8
+                && (المظهر == 0 || هذا.سمة_تكوين(العرض، التكوين، EGL_NATIVE_VISUAL_ID) == (المظهر مثل عدد));
+            إذا (يناسب) { أرجع التكوين; };
+        }
+        أرجع 0;
+    }
+
+    // The newest version first, and each with the promise of a clear end when the card is reset before without it.
+    عرف أنشئ_سياقا(هذا: &الذات، العرض: عرض_مفتوح، التكوين: ط64، مدمج: منطقي): ط64 {
+        ليكن الحماية: متجه ص32 = إذا (العرض.الإصدار >= 15) {
+            [
+                EGL_CONTEXT_OPENGL_ROBUST_ACCESS،
+                1،
+                EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY،
+                EGL_LOSE_CONTEXT_ON_RESET
+            ]
+        } وإلا إذا (هل_فيها(&هذا.الامتدادات(العرض.عرض)، &"EGL_EXT_create_context_robustness")) {
+            [
+                EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT،
+                1،
+                EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT،
+                EGL_LOSE_CONTEXT_ON_RESET
+            ]
+        } وإلا {
+            []
+        };
+        ليكن الإصدارات: متجه(ص32، ص32) = إذا (مدمج) { [(3، 1)، (3، 0)] } وإلا { [(4، 3)، (3، 3)] };
+        لكل محمي في [صواب، خطأ] {
+            لكل الإصدار في &الإصدارات {
+                ليكن (الأول، الثاني): (ص32، ص32) = *الإصدار;
+                ليكن السمات: متغير متجه ص32 = [EGL_CONTEXT_MAJOR_VERSION، الأول، EGL_CONTEXT_MINOR_VERSION، الثاني];
+                إذا (!مدمج) {
+                    ألحق(السمات، EGL_CONTEXT_OPENGL_PROFILE_MASK);
+                    ألحق(السمات، EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT);
+                };
+                إذا (محمي) { لكل السمة في &الحماية { ألحق(السمات، *السمة); } };
+                ألحق(السمات، EGL_NONE);
+                ليكن السياق: ط64 = ناد4(هذا.eglCreateContext، العرض.عرض، التكوين، 0، عنوان(&السمات[0]));
+                إذا (السياق != 0) { أرجع السياق; };
+            }
+        }
+        أرجع 0;
+    }
+}
+
+عرف لا_شاشة(السبب: &نصي): خطأ_رسوميات { أرجع خطأ_رسوميات.لا_جهاز(انسخ_نص(السبب)); }
+
+// Opens a context, current on this thread. With a window it is on that window's connection to its screen.
+عام عرف افتح_شاشة(مدمج: منطقي، النافذة: &اختياري نافذة_أصلية): نتيجة شاشة، خطأ_رسوميات {
+    ليكن الزوج: (دوال_إيجل، ط64) = حمل_إيجل()?;
+    ليكن (الدوال، الجلب): (دوال_إيجل، ط64) = الزوج;
+    ليكن المكتبة: مكتبة_عرض = {
+        الجلب: الجلب،
+        الرسم: إذا (مدمج) {
+            افتح_مكتبة_نظام(["libGLESv2.so.2"، "libGLESv2.so"])
+        } وإلا {
+            افتح_مكتبة_نظام(["libOpenGL.so.0"، "libGL.so.1"، "libGL.so"])
+        }
+    };
+    ليكن المنصة: متغير منصة = منصة.بلا_نافذة();
+    ليكن الاتصال: متغير ط64 = 0;
+    ليكن المظهر: متغير طبيعي = 0;
+    طابق *النافذة مع
+    | موجود(نافذة_أصلية.إكس11(المقابض)) -> {
+        المنصة := منصة.إكس11();
+        الاتصال := عنوان_مقبض(المقابض.الاتصال);
+        المظهر := المقابض.المظهر;
+        إذا (المظهر == 0) { المظهر := مظهر_الشاشة(الاتصال); };
+    }
+    | موجود(نافذة_أصلية.ويلاند(المقابض)) -> {
+        المنصة := منصة.ويلاند();
+        الاتصال := عنوان_مقبض(المقابض.الاتصال);
+    }
+    | موجود(_) -> { أرجع فشل(لا_شاشة(&"the window is of another system")); }
+    | لا_شيء -> { };
+    ليكن المحاولة: اختياري عرض_مفتوح = طابق المنصة مع
+    | منصة.إكس11 -> الدوال.عرض_منصة(&المكتبة، EGL_PLATFORM_X11_KHR، الاتصال)
+    | منصة.ويلاند -> الدوال.عرض_منصة(&المكتبة، EGL_PLATFORM_WAYLAND_KHR، الاتصال)
+    | منصة.بلا_نافذة -> الدوال.عرض_بلا_نافذة(&المكتبة);
+    // An EGL without platforms guesses the kind of a connection from its address.
+    ليكن المفتوح: عرض_مفتوح = طابق المحاولة مع
+    | موجود(العرض) -> العرض
+    | لا_شيء -> طابق الدوال.ابدأ_العرض(ناد1(الدوال.eglGetDisplay، الاتصال)، خطأ) مع
+    | موجود(العرض) -> العرض
+    | لا_شيء -> { أرجع فشل(لا_شاشة(&"EGL opens no display")); };
+    // From here on the drop of the value gives back what was made.
+    ليكن الناتج: متغير شاشة = {
+        المكتبة: المكتبة،
+        الدوال: الدوال،
+        عرض: المفتوح.عرض،
+        التكوين: 0،
+        السياق: 0،
+        القاعدة: 0،
+        المنصة: المنصة،
+        الاتصال: الاتصال،
+        المظهر: المظهر،
+        ينهي_العرض: المفتوح.يعد
+    };
+    إذا (!تحقق(ناد1(الدوال.eglBindAPI، إذا (مدمج) { EGL_OPENGL_ES_API } وإلا { EGL_OPENGL_API }))) {
+        أرجع فشل(لا_شاشة(&"EGL does not have this version of OpenGL"));
+    };
+    الناتج.التكوين := الدوال.اختر_تكوينا(
+        المفتوح.عرض،
+        مدمج،
+        إذا (المنصة == منصة.بلا_نافذة()) { EGL_PBUFFER_BIT } وإلا { EGL_WINDOW_BIT }،
+        المظهر
+    );
+    إذا (الناتج.التكوين == 0 && المنصة == منصة.بلا_نافذة()) {
+        // Without a window any configuration will do.
+        الناتج.التكوين := الدوال.اختر_تكوينا(المفتوح.عرض، مدمج، 0، 0);
+    };
+    إذا (الناتج.التكوين == 0) { أرجع فشل(لا_شاشة(&"EGL has no configuration for the window")); };
+    الناتج.السياق := الدوال.أنشئ_سياقا(المفتوح، الناتج.التكوين، مدمج);
+    إذا (الناتج.السياق == 0) { أرجع فشل(لا_شاشة(&"the card has no OpenGL 3.3 or OpenGL ES 3.0")); };
+    إذا (!تحقق(ناد4(الدوال.eglMakeCurrent، المفتوح.عرض، 0، 0، الناتج.السياق))) {
+        ليكن السمات: متجه ص32 = [EGL_WIDTH، 1، EGL_HEIGHT، 1، EGL_NONE];
+        الناتج.القاعدة := ناد3(الدوال.eglCreatePbufferSurface، المفتوح.عرض، الناتج.التكوين، عنوان(&السمات[0]));
+        ليكن القاعدة: ط64 = الناتج.القاعدة;
+        إذا (القاعدة == 0
+            || !تحقق(ناد4(الدوال.eglMakeCurrent، المفتوح.عرض، القاعدة، القاعدة، الناتج.السياق))) {
+            أرجع فشل(لا_شاشة(&"EGL cannot make the context current"));
+        };
+    };
+    أرجع نجح(الناتج);
+}
+
+نفذ شاشة {
+    // Another device, or another part of the program, may have made its own context current since.
+    عام عرف اجعلها_جارية(هذا: &الذات): فراغ {
+        إذا (ناد0(هذا.الدوال.eglGetCurrentContext) != هذا.السياق) { هذا.عد_إلى_القاعدة(); };
+    }
+
+    عام عرف عد_إلى_القاعدة(هذا: &الذات): فراغ {
+        ناد4(هذا.الدوال.eglMakeCurrent، هذا.عرض، هذا.القاعدة، هذا.القاعدة، هذا.السياق);
+    }
+
+    عام عرف أنشئ_نافذة(هذا: &الذات، النافذة: &نافذة_أصلية، العرض: عدد، الارتفاع: عدد): نتيجة نافذة_شاشة، خطأ_رسوميات {
+        ليكن (المقبض، المنصة، الاتصال): (ط64، منصة، ط64) = طابق *النافذة مع
+        | نافذة_أصلية.إكس11(المقابض) -> (المقابض.النافذة مثل ط64، منصة.إكس11()، عنوان_مقبض(المقابض.الاتصال))
+        | نافذة_أصلية.ويلاند(المقابض) -> (
+            عنوان_مقبض(المقابض.السطح)، منصة.ويلاند()، عنوان_مقبض(المقابض.الاتصال)
+        )
+        | _ -> (0، منصة.بلا_نافذة()، 0);
+        إذا (المنصة != هذا.المنصة || الاتصال != هذا.الاتصال || المقبض == 0) {
+            أرجع فشل(أنشئ_رفضا(
+                سبب_الرفض.الاستعمال()،
+                &"افتح الجهاز لنافذة من الاتصال نفسه بالشاشة"،
+                &"open the device for a window of the same connection to the screen"
+            ));
+        };
+        ليكن نافذة_ويلاند: متغير ط64 = 0;
+        إذا (المنصة == منصة.ويلاند()) {
+            // wl_egl_window_create, as wgpu-hal calls it (src/gles/egl 43).
+            ليكن الإنشاء: ط64 = دالة_ويلاند(&"wl_egl_window_create");
+            إذا (الإنشاء != 0) { نافذة_ويلاند := ناد3(الإنشاء، المقبض، العرض مثل ط64، الارتفاع مثل ط64); };
+            إذا (نافذة_ويلاند == 0) { أرجع فشل(أنشئ_عطل_نظام(&"wl_egl_window_create"، 0)); };
+        };
+        ليكن السطح: ط64 = ناد4(
+            هذا.الدوال.eglCreateWindowSurface،
+            هذا.عرض،
+            هذا.التكوين،
+            إذا (المنصة == منصة.ويلاند()) { نافذة_ويلاند } وإلا { المقبض }،
+            0
+        );
+        ليكن الناتج: نافذة_شاشة = { السطح: السطح، نافذة_ويلاند: نافذة_ويلاند، الفترة: -1 };
+        إذا (السطح == 0) {
+            ليكن الرمز: ط64 = ناد0(هذا.الدوال.eglGetError) & 0xFFFFFFFF;
+            هذا.أتلف_نافذة(&الناتج);
+            أرجع فشل(أنشئ_عطل_نظام(&"eglCreateWindowSurface"، الرمز مثل عدد));
+        };
+        أرجع نجح(الناتج);
+    }
+
+    // On X11 the picture follows the window by itself.
+    عام عرف غير_حجم_نافذة(هذا: &الذات، النافذة: &نافذة_شاشة، العرض: عدد، الارتفاع: عدد): فراغ {
+        إذا (النافذة.نافذة_ويلاند != 0) {
+            ليكن التغيير: ط64 = دالة_ويلاند(&"wl_egl_window_resize");
+            ناد5(التغيير، النافذة.نافذة_ويلاند، العرض مثل ط64، الارتفاع مثل ط64، 0، 0);
+        };
+    }
+
+    عام عرف أتلف_نافذة(هذا: &الذات، النافذة: &نافذة_شاشة): فراغ {
+        // A surface that is still current would live on until another takes its place.
+        هذا.عد_إلى_القاعدة();
+        إذا (النافذة.السطح != 0) { ناد2(هذا.الدوال.eglDestroySurface، هذا.عرض، النافذة.السطح); };
+        إذا (النافذة.نافذة_ويلاند != 0) { ناد1(دالة_ويلاند(&"wl_egl_window_destroy")، النافذة.نافذة_ويلاند); };
+    }
+
+    // Makes the window the one that framebuffer 0 is, and says how many refreshes a picture waits for.
+    عام عرف اجعل_النافذة_جارية(هذا: &الذات، النافذة: &متغير نافذة_شاشة، ينتظر: منطقي): نتيجة منطقي، خطأ_رسوميات {
+        ليكن السطح: ط64 = النافذة.السطح;
+        هذا.افحص(&"eglMakeCurrent"، ناد4(هذا.الدوال.eglMakeCurrent، هذا.عرض، السطح، السطح، هذا.السياق))?;
+        ليكن الفترة: عدد = إذا (ينتظر) { 1 } وإلا { 0 };
+        إذا (النافذة.الفترة != الفترة) {
+            ناد2(هذا.الدوال.eglSwapInterval، هذا.عرض، الفترة مثل ط64);
+            النافذة.الفترة := الفترة;
+        };
+        أرجع نجح(صواب);
+    }
+
+    عام عرف بدل(هذا: &الذات، النافذة: &نافذة_شاشة): نتيجة منطقي، خطأ_رسوميات {
+        أرجع هذا.افحص(&"eglSwapBuffers"، ناد2(هذا.الدوال.eglSwapBuffers، هذا.عرض، النافذة.السطح));
+    }
+
+    عرف افحص(هذا: &الذات، الدالة: &نصي، القيمة: ط64): نتيجة منطقي، خطأ_رسوميات {
+        إذا (تحقق(القيمة)) { أرجع نجح(صواب); };
+        ليكن الرمز: ط64 = ناد0(هذا.الدوال.eglGetError) & 0xFFFFFFFF;
+        إذا (الرمز == EGL_CONTEXT_LOST) { أرجع فشل(خطأ_رسوميات.فقد_الجهاز("EGL_CONTEXT_LOST")); };
+        إذا (الرمز == EGL_BAD_NATIVE_WINDOW || الرمز == EGL_BAD_SURFACE) {
+            أرجع فشل(خطأ_رسوميات.السطح_غير_متاح());
+        };
+        أرجع فشل(أنشئ_عطل_نظام(الدالة، الرمز مثل عدد));
+    }
+}
+
+عرف دالة_ويلاند(الاسم: &نصي): ط64 {
+    أرجع طابق افتح_مكتبة_نظام(["libwayland-egl.so.1"، "libwayland-egl.so"]) مع
+    | موجود(المكتبة_المفتوحة) -> المكتبة_المفتوحة.عنوان_دالة(الاسم)
+    | لا_شيء -> 0;
+}

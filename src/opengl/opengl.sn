@@ -1,0 +1,6 @@
+// OpenGL and OpenGL ES, opened through EGL.
+module displays { ar: شاشات };
+module functions { ar: دوال };
+module constants { ar: أرقام };
+module formats { ar: جداول };
+module opengl_backend { ar: خلفية_أوبن_جي_إل };

@@ -1,0 +1,218 @@
+// The functions of OpenGL and OpenGL ES, at the addresses that EGL gives. The names and the number of their values were
+// read in the registry of Khronos (gl.xml) and in its headers.
+استورد رسوميات.أخطاء;
+استورد رسوميات.أوبن_جي_إل.شاشات;
+
+// An address is 0 for a function that only newer versions have.
+@@اشتق(نسخ، استنساخ)
+عام بنية دوال_أوبن_جي_إل {
+    glActiveTexture: ط64،
+    glAttachShader: ط64،
+    glBindBuffer: ط64،
+    glBindBufferBase: ط64،
+    glBindFramebuffer: ط64،
+    glBindRenderbuffer: ط64،
+    glBindSampler: ط64،
+    glBindTexture: ط64،
+    glBindVertexArray: ط64،
+    glBlendEquationSeparate: ط64،
+    glBlendFuncSeparate: ط64،
+    glBlitFramebuffer: ط64،
+    glBufferData: ط64،
+    glBufferSubData: ط64،
+    glCheckFramebufferStatus: ط64،
+    glClearBufferfi: ط64،
+    glClearBufferfv: ط64،
+    glClearBufferiv: ط64،
+    glClearBufferuiv: ط64،
+    glColorMask: ط64،
+    glCompileShader: ط64،
+    glCreateProgram: ط64،
+    glCreateShader: ط64،
+    glCullFace: ط64،
+    glDeleteBuffers: ط64،
+    glDeleteProgram: ط64،
+    glDeleteRenderbuffers: ط64،
+    glDeleteSamplers: ط64،
+    glDeleteShader: ط64،
+    glDeleteTextures: ط64،
+    glDepthFunc: ط64،
+    glDepthMask: ط64،
+    glDisable: ط64،
+    glDisableVertexAttribArray: ط64،
+    glDrawArraysInstanced: ط64،
+    glDrawBuffers: ط64،
+    glDrawElementsInstanced: ط64،
+    glEnable: ط64،
+    glEnableVertexAttribArray: ط64،
+    glFinish: ط64،
+    glFlush: ط64،
+    glFramebufferRenderbuffer: ط64،
+    glFramebufferTexture2D: ط64،
+    glFramebufferTextureLayer: ط64،
+    glFrontFace: ط64،
+    glGenBuffers: ط64،
+    glGenFramebuffers: ط64،
+    glGenRenderbuffers: ط64،
+    glGenSamplers: ط64،
+    glGenTextures: ط64،
+    glGenVertexArrays: ط64،
+    glGenerateMipmap: ط64،
+    glGetActiveUniformBlockiv: ط64،
+    glGetError: ط64،
+    glGetIntegerv: ط64،
+    glGetProgramInfoLog: ط64،
+    glGetProgramiv: ط64،
+    glGetShaderInfoLog: ط64،
+    glGetShaderiv: ط64،
+    glGetString: ط64،
+    glGetStringi: ط64،
+    glGetUniformBlockIndex: ط64،
+    glGetUniformLocation: ط64،
+    glLinkProgram: ط64،
+    glMapBufferRange: ط64،
+    glPixelStorei: ط64،
+    glPolygonOffset: ط64،
+    glReadBuffer: ط64،
+    glReadPixels: ط64،
+    glRenderbufferStorageMultisample: ط64،
+    glSamplerParameterf: ط64،
+    glSamplerParameteri: ط64،
+    glScissor: ط64،
+    glShaderSource: ط64،
+    glStencilFuncSeparate: ط64،
+    glStencilMask: ط64،
+    glStencilOpSeparate: ط64،
+    glTexParameteri: ط64،
+    glTexImage2D: ط64،
+    glTexImage3D: ط64،
+    glTexSubImage2D: ط64،
+    glTexSubImage3D: ط64،
+    glUniform1i: ط64،
+    glUniformBlockBinding: ط64،
+    glUnmapBuffer: ط64،
+    glUseProgram: ط64،
+    glVertexAttribDivisor: ط64،
+    glVertexAttribIPointer: ط64،
+    glVertexAttribPointer: ط64،
+    glViewport: ط64،
+    glDepthRange: ط64،
+    glDepthRangef: ط64،
+    glDrawBuffer: ط64،
+    glPrimitiveRestartIndex: ط64،
+    glTexStorage2D: ط64،
+    glTexStorage3D: ط64،
+    glInvalidateFramebuffer: ط64،
+    glDispatchCompute: ط64،
+    glMemoryBarrier: ط64،
+    glGetGraphicsResetStatus: ط64
+}
+
+// Finds the functions. A library that lacks one that every version has is refused with its name.
+عام عرف حمل_الدوال(العرض: &مكتبة_عرض): نتيجة دوال_أوبن_جي_إل، خطأ_رسوميات {
+    ليكن الناقص: متغير نص = "";
+    ليكن الدوال: دوال_أوبن_جي_إل = {
+        glActiveTexture: العرض.دالة_لازمة(&"glActiveTexture"، &متغير الناقص)،
+        glAttachShader: العرض.دالة_لازمة(&"glAttachShader"، &متغير الناقص)،
+        glBindBuffer: العرض.دالة_لازمة(&"glBindBuffer"، &متغير الناقص)،
+        glBindBufferBase: العرض.دالة_لازمة(&"glBindBufferBase"، &متغير الناقص)،
+        glBindFramebuffer: العرض.دالة_لازمة(&"glBindFramebuffer"، &متغير الناقص)،
+        glBindRenderbuffer: العرض.دالة_لازمة(&"glBindRenderbuffer"، &متغير الناقص)،
+        glBindSampler: العرض.دالة_لازمة(&"glBindSampler"، &متغير الناقص)،
+        glBindTexture: العرض.دالة_لازمة(&"glBindTexture"، &متغير الناقص)،
+        glBindVertexArray: العرض.دالة_لازمة(&"glBindVertexArray"، &متغير الناقص)،
+        glBlendEquationSeparate: العرض.دالة_لازمة(&"glBlendEquationSeparate"، &متغير الناقص)،
+        glBlendFuncSeparate: العرض.دالة_لازمة(&"glBlendFuncSeparate"، &متغير الناقص)،
+        glBlitFramebuffer: العرض.دالة_لازمة(&"glBlitFramebuffer"، &متغير الناقص)،
+        glBufferData: العرض.دالة_لازمة(&"glBufferData"، &متغير الناقص)،
+        glBufferSubData: العرض.دالة_لازمة(&"glBufferSubData"، &متغير الناقص)،
+        glCheckFramebufferStatus: العرض.دالة_لازمة(&"glCheckFramebufferStatus"، &متغير الناقص)،
+        glClearBufferfi: العرض.دالة_لازمة(&"glClearBufferfi"، &متغير الناقص)،
+        glClearBufferfv: العرض.دالة_لازمة(&"glClearBufferfv"، &متغير الناقص)،
+        glClearBufferiv: العرض.دالة_لازمة(&"glClearBufferiv"، &متغير الناقص)،
+        glClearBufferuiv: العرض.دالة_لازمة(&"glClearBufferuiv"، &متغير الناقص)،
+        glColorMask: العرض.دالة_لازمة(&"glColorMask"، &متغير الناقص)،
+        glCompileShader: العرض.دالة_لازمة(&"glCompileShader"، &متغير الناقص)،
+        glCreateProgram: العرض.دالة_لازمة(&"glCreateProgram"، &متغير الناقص)،
+        glCreateShader: العرض.دالة_لازمة(&"glCreateShader"، &متغير الناقص)،
+        glCullFace: العرض.دالة_لازمة(&"glCullFace"، &متغير الناقص)،
+        glDeleteBuffers: العرض.دالة_لازمة(&"glDeleteBuffers"، &متغير الناقص)،
+        glDeleteProgram: العرض.دالة_لازمة(&"glDeleteProgram"، &متغير الناقص)،
+        glDeleteRenderbuffers: العرض.دالة_لازمة(&"glDeleteRenderbuffers"، &متغير الناقص)،
+        glDeleteSamplers: العرض.دالة_لازمة(&"glDeleteSamplers"، &متغير الناقص)،
+        glDeleteShader: العرض.دالة_لازمة(&"glDeleteShader"، &متغير الناقص)،
+        glDeleteTextures: العرض.دالة_لازمة(&"glDeleteTextures"، &متغير الناقص)،
+        glDepthFunc: العرض.دالة_لازمة(&"glDepthFunc"، &متغير الناقص)،
+        glDepthMask: العرض.دالة_لازمة(&"glDepthMask"، &متغير الناقص)،
+        glDisable: العرض.دالة_لازمة(&"glDisable"، &متغير الناقص)،
+        glDisableVertexAttribArray: العرض.دالة_لازمة(&"glDisableVertexAttribArray"، &متغير الناقص)،
+        glDrawArraysInstanced: العرض.دالة_لازمة(&"glDrawArraysInstanced"، &متغير الناقص)،
+        glDrawBuffers: العرض.دالة_لازمة(&"glDrawBuffers"، &متغير الناقص)،
+        glDrawElementsInstanced: العرض.دالة_لازمة(&"glDrawElementsInstanced"، &متغير الناقص)،
+        glEnable: العرض.دالة_لازمة(&"glEnable"، &متغير الناقص)،
+        glEnableVertexAttribArray: العرض.دالة_لازمة(&"glEnableVertexAttribArray"، &متغير الناقص)،
+        glFinish: العرض.دالة_لازمة(&"glFinish"، &متغير الناقص)،
+        glFlush: العرض.دالة_لازمة(&"glFlush"، &متغير الناقص)،
+        glFramebufferRenderbuffer: العرض.دالة_لازمة(&"glFramebufferRenderbuffer"، &متغير الناقص)،
+        glFramebufferTexture2D: العرض.دالة_لازمة(&"glFramebufferTexture2D"، &متغير الناقص)،
+        glFramebufferTextureLayer: العرض.دالة_لازمة(&"glFramebufferTextureLayer"، &متغير الناقص)،
+        glFrontFace: العرض.دالة_لازمة(&"glFrontFace"، &متغير الناقص)،
+        glGenBuffers: العرض.دالة_لازمة(&"glGenBuffers"، &متغير الناقص)،
+        glGenFramebuffers: العرض.دالة_لازمة(&"glGenFramebuffers"، &متغير الناقص)،
+        glGenRenderbuffers: العرض.دالة_لازمة(&"glGenRenderbuffers"، &متغير الناقص)،
+        glGenSamplers: العرض.دالة_لازمة(&"glGenSamplers"، &متغير الناقص)،
+        glGenTextures: العرض.دالة_لازمة(&"glGenTextures"، &متغير الناقص)،
+        glGenVertexArrays: العرض.دالة_لازمة(&"glGenVertexArrays"، &متغير الناقص)،
+        glGenerateMipmap: العرض.دالة_لازمة(&"glGenerateMipmap"، &متغير الناقص)،
+        glGetActiveUniformBlockiv: العرض.دالة_لازمة(&"glGetActiveUniformBlockiv"، &متغير الناقص)،
+        glGetError: العرض.دالة_لازمة(&"glGetError"، &متغير الناقص)،
+        glGetIntegerv: العرض.دالة_لازمة(&"glGetIntegerv"، &متغير الناقص)،
+        glGetProgramInfoLog: العرض.دالة_لازمة(&"glGetProgramInfoLog"، &متغير الناقص)،
+        glGetProgramiv: العرض.دالة_لازمة(&"glGetProgramiv"، &متغير الناقص)،
+        glGetShaderInfoLog: العرض.دالة_لازمة(&"glGetShaderInfoLog"، &متغير الناقص)،
+        glGetShaderiv: العرض.دالة_لازمة(&"glGetShaderiv"، &متغير الناقص)،
+        glGetString: العرض.دالة_لازمة(&"glGetString"، &متغير الناقص)،
+        glGetStringi: العرض.دالة_لازمة(&"glGetStringi"، &متغير الناقص)،
+        glGetUniformBlockIndex: العرض.دالة_لازمة(&"glGetUniformBlockIndex"، &متغير الناقص)،
+        glGetUniformLocation: العرض.دالة_لازمة(&"glGetUniformLocation"، &متغير الناقص)،
+        glLinkProgram: العرض.دالة_لازمة(&"glLinkProgram"، &متغير الناقص)،
+        glMapBufferRange: العرض.دالة_لازمة(&"glMapBufferRange"، &متغير الناقص)،
+        glPixelStorei: العرض.دالة_لازمة(&"glPixelStorei"، &متغير الناقص)،
+        glPolygonOffset: العرض.دالة_لازمة(&"glPolygonOffset"، &متغير الناقص)،
+        glReadBuffer: العرض.دالة_لازمة(&"glReadBuffer"، &متغير الناقص)،
+        glReadPixels: العرض.دالة_لازمة(&"glReadPixels"، &متغير الناقص)،
+        glRenderbufferStorageMultisample: العرض.دالة_لازمة(&"glRenderbufferStorageMultisample"، &متغير الناقص)،
+        glSamplerParameterf: العرض.دالة_لازمة(&"glSamplerParameterf"، &متغير الناقص)،
+        glSamplerParameteri: العرض.دالة_لازمة(&"glSamplerParameteri"، &متغير الناقص)،
+        glScissor: العرض.دالة_لازمة(&"glScissor"، &متغير الناقص)،
+        glShaderSource: العرض.دالة_لازمة(&"glShaderSource"، &متغير الناقص)،
+        glStencilFuncSeparate: العرض.دالة_لازمة(&"glStencilFuncSeparate"، &متغير الناقص)،
+        glStencilMask: العرض.دالة_لازمة(&"glStencilMask"، &متغير الناقص)،
+        glStencilOpSeparate: العرض.دالة_لازمة(&"glStencilOpSeparate"، &متغير الناقص)،
+        glTexParameteri: العرض.دالة_لازمة(&"glTexParameteri"، &متغير الناقص)،
+        glTexImage2D: العرض.دالة_لازمة(&"glTexImage2D"، &متغير الناقص)،
+        glTexImage3D: العرض.دالة_لازمة(&"glTexImage3D"، &متغير الناقص)،
+        glTexSubImage2D: العرض.دالة_لازمة(&"glTexSubImage2D"، &متغير الناقص)،
+        glTexSubImage3D: العرض.دالة_لازمة(&"glTexSubImage3D"، &متغير الناقص)،
+        glUniform1i: العرض.دالة_لازمة(&"glUniform1i"، &متغير الناقص)،
+        glUniformBlockBinding: العرض.دالة_لازمة(&"glUniformBlockBinding"، &متغير الناقص)،
+        glUnmapBuffer: العرض.دالة_لازمة(&"glUnmapBuffer"، &متغير الناقص)،
+        glUseProgram: العرض.دالة_لازمة(&"glUseProgram"، &متغير الناقص)،
+        glVertexAttribDivisor: العرض.دالة_لازمة(&"glVertexAttribDivisor"، &متغير الناقص)،
+        glVertexAttribIPointer: العرض.دالة_لازمة(&"glVertexAttribIPointer"، &متغير الناقص)،
+        glVertexAttribPointer: العرض.دالة_لازمة(&"glVertexAttribPointer"، &متغير الناقص)،
+        glViewport: العرض.دالة_لازمة(&"glViewport"، &متغير الناقص)،
+        glDepthRange: العرض.ابحث_عن(&"glDepthRange")،
+        glDepthRangef: العرض.ابحث_عن(&"glDepthRangef")،
+        glDrawBuffer: العرض.ابحث_عن(&"glDrawBuffer")،
+        glPrimitiveRestartIndex: العرض.ابحث_عن(&"glPrimitiveRestartIndex")،
+        glTexStorage2D: العرض.ابحث_عن(&"glTexStorage2D")،
+        glTexStorage3D: العرض.ابحث_عن(&"glTexStorage3D")،
+        glInvalidateFramebuffer: العرض.ابحث_عن(&"glInvalidateFramebuffer")،
+        glDispatchCompute: العرض.ابحث_عن(&"glDispatchCompute")،
+        glMemoryBarrier: العرض.ابحث_عن(&"glMemoryBarrier")،
+        glGetGraphicsResetStatus: العرض.ابحث_عن(&"glGetGraphicsResetStatus")
+    };
+    إذا (الناقص != "") { أرجع فشل(خطأ_رسوميات.لا_جهاز(املأ_القالب(&"OpenGL lacks %"، &[الناقص]))); };
+    أرجع نجح(الدوال);
+}
