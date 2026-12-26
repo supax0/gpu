@@ -1,0 +1,6 @@
+// What games need above the canvas: many pictures at once, a camera over a flat world, matrices for a world in space,
+// and the times of frames.
+module matrices { ar: مصفوفات };
+module camera { ar: كاميرا };
+module sprites { ar: كائنات_رسومية };
+module frame_times { ar: أزمنة_الإطارات };

@@ -1,0 +1,352 @@
+// Pictures in large numbers: each is a rectangle of a sheet, moved, turned and tinted by the card from 52 bytes.
+// Sprites that follow one another on the same sheet are one draw.
+استورد رسوم.لون;
+استورد رسوم.صورة;
+استورد رسوم.مستطيل;
+استورد رسوميات.أخطاء;
+استورد رسوميات.صيغ;
+استورد رسوميات.حالات;
+استورد رسوميات.خيارات;
+استورد رسوميات.بايتات;
+استورد رسوميات.موارد;
+استورد رسوميات.أجهزة;
+استورد رسوميات.تمريرات;
+استورد رسوميات.لوحة.تحويل;
+استورد رسوميات.لوحة.دفعات;
+استورد رسوميات.لوحة.إخراج;
+
+عام ليكن بايتات_الكائن: عدد = 52;
+ليكن بايتات_العالم: عدد = 32;
+
+@@اشتق(نسخ، استنساخ)
+عام بنية كائن_رسومي {
+    سين: ع32،
+    صاد: ع32،
+    عرض: ع32،
+    ارتفاع: ع32،
+    الجزء: اختياري مستطيل،
+    دوران: ع32،
+    المحور_س: ع32،
+    المحور_ص: ع32،
+    اللون: لون
+}
+
+// A whole sheet `width` by `height` units, with its middle at (`x`, `y`).
+عام عرف أنشئ_كائنا_رسوميا(س: ع32، ص: ع32، العرض: ع32، الارتفاع: ع32): كائن_رسومي {
+    أرجع {
+        سين: س،
+        صاد: ص،
+        عرض: العرض،
+        ارتفاع: الارتفاع،
+        الجزء: لا_شيء،
+        دوران: 0.0،
+        المحور_س: 0.5،
+        المحور_ص: 0.5،
+        اللون: لون_من_ألفا_وست_عشري(0xFFFFFFFF)
+    };
+}
+
+نفذ كائن_رسومي {
+    // Shows this part of the sheet, in its pixels.
+    عام عرف بجزء مرادف part(هذا: الذات، الجزء: مستطيل): الذات {
+        ليكن المغيرة: متغير الذات = هذا;
+        المغيرة.الجزء := موجود(الجزء);
+        أرجع المغيرة;
+    }
+
+    // Turned clockwise around its anchor, in radians.
+    عام عرف بدوران مرادف rotation(هذا: الذات، الزاوية: ع32): الذات {
+        ليكن المغيرة: متغير الذات = هذا;
+        المغيرة.دوران := الزاوية;
+        أرجع المغيرة;
+    }
+
+    // Which place of the picture is at (`x`, `y`): 0 and 0 is its top left, and 1 and 1 its bottom right.
+    عام عرف بمحور مرادف anchor(هذا: الذات، س: ع32، ص: ع32): الذات {
+        ليكن المغيرة: متغير الذات = هذا;
+        المغيرة.المحور_س := س;
+        المغيرة.المحور_ص := ص;
+        أرجع المغيرة;
+    }
+
+    // Its colors are multiplied by this one, and it is as opaque.
+    عام عرف بلون مرادف tint(هذا: الذات، اللون: لون): الذات {
+        ليكن المغيرة: متغير الذات = هذا;
+        المغيرة.اللون := اللون;
+        أرجع المغيرة;
+    }
+}
+
+@@اشتق(نسخ، استنساخ)
+بنية دفعة_صور { الورقة: عدد، الأول: عدد، عدد_كلي: عدد }
+
+عام بنية رسام_الكائنات {
+    الخط: خط_رسم،
+    المأخذ: مأخذ،
+    المخزن: مخزن،
+    الأوراق: متجه نسيج،
+    بايتات: كاتب_بايتات،
+    عدد_كلي: عدد،
+    الدفعات: متجه دفعة_صور
+}
+
+// Draws into passes with one color target of `format`, one sample and no depth. `filter` says how pictures look when
+// they are larger or smaller than their pixels: `nearest` keeps the pixels of small drawings sharp.
+عام عرف أنشئ_رسام_كائنات(
+    الجهاز: &متغير جهاز، الصيغة: صيغة_نسيج، المرشح: مرشح
+): نتيجة رسام_الكائنات، خطأ_رسوميات {
+    ليكن المظلل: مظلل = الجهاز.أنشئ_مظللا(&أنشئ_خيارات_مظلل_رسم()
+        .مع_بيانات(0، &"World"، بايتات_العالم)
+        .مع_نسيج(0، &"sheet"، نوع_نسيج.ثنائي()، نوع_عينة.لون())
+        .بميتال(&شيفرة_ميتال)
+        .بدايركت_ثري_دي(&شيفرة_دايركت_ثري_دي)
+        .بأوبن_جي_إل(&رؤوس_أوبن_جي_إل، &بكسلات_أوبن_جي_إل))?;
+    ليكن الخيارات: خيارات_خط_رسم = أنشئ_خيارات_خط_رسم()
+        .بأوليات(أوليات.شريط_مثلثات())
+        .مع_مخزن_رؤوس(بايتات_الكائن، صواب)
+        .مع_خاصية(0، صيغة_رأس.عائم4()، 0)
+        .مع_خاصية(1، صيغة_رأس.عائم4()، 16)
+        .مع_خاصية(2، صيغة_رأس.عائم4()، 32)
+        .مع_خاصية(3، صيغة_رأس.بايت4_مطبع()، 48)
+        .مع_هدف_ممزوج(الصيغة، مزج_مضروب_بالألفا());
+    ليكن خيارات_المأخذ: خيارات_مأخذ = أنشئ_خيارات_مأخذ().بمرشح(المرشح، المرشح).بين_المستويات(إذا (المرشح
+        == مرشح.خطي()) {
+            مرشح_المستويات.خطي()
+        } وإلا {
+            مرشح_المستويات.بلا()
+        });
+    ليكن الخط: خط_رسم = الجهاز.أنشئ_خط_رسم(&المظلل، الخيارات)?;
+    ليكن المأخذ: مأخذ = الجهاز.أنشئ_مأخذا(&خيارات_المأخذ)?;
+    ليكن المخزن: مخزن = الجهاز.أنشئ_مخزنا(
+        &أنشئ_خيارات_مخزن(استعمال_مخزن.رؤوس()، بايتات_الكائن * 1024).بتحديث(نوع_تحديث.متدفق())، &[]
+    )?;
+    أرجع نجح({
+        الخط: الخط،
+        المأخذ: المأخذ،
+        المخزن: المخزن،
+        الأوراق: []،
+        بايتات: أنشئ_كاتب_بايتات()،
+        عدد_كلي: 0،
+        الدفعات: []
+    });
+}
+
+// An image on the card, with its smaller levels, and its colors multiplied by their alpha as sprites need them.
+عام عرف نسيج_من_صورة(الجهاز: &متغير جهاز، الصورة: &صورة): نتيجة نسيج، خطأ_رسوميات {
+    ليكن الخيارات: خيارات_نسيج = أنشئ_خيارات_نسيج(الصورة.العرض()، الصورة.الارتفاع()، صيغة_نسيج.ألوان8())
+        .بكل_المستويات()
+        .هدفا();
+    ليكن النسيج: نسيج = الجهاز.أنشئ_نسيجا_ببيانات(&الخيارات، &بايتات_صورة(الصورة))?;
+    الجهاز.ولد_المستويات(&النسيج)?;
+    أرجع نجح(النسيج);
+}
+
+نفذ رسام_الكائنات {
+    // Takes a sheet of pictures, and gives its number.
+    عام عرف أضف_ورقة مرادف add_sheet(هذا: &متغير الذات، النسيج: نسيج): عدد {
+        ألحق(هذا.الأوراق، النسيج);
+        أرجع الطول(هذا.الأوراق) - 1;
+    }
+
+    // Forgets the sprites of the last frame.
+    عام عرف ابدأ مرادف begin(هذا: &متغير الذات): فراغ {
+        هذا.بايتات.امسح();
+        هذا.عدد_كلي := 0;
+        هذا.الدفعات := [];
+    }
+
+    // One more sprite, over the ones before it. A sheet that is not there draws nothing.
+    عام عرف أضف مرادف add(هذا: &متغير الذات، الورقة: عدد، الصورة: &كائن_رسومي): فراغ {
+        إذا (الورقة < 0 || الورقة >= الطول(هذا.الأوراق)) { أرجع; };
+        ليكن العرض: ع32 = هذا.الأوراق[الورقة].العرض() مثل ع32;
+        ليكن الارتفاع: ع32 = هذا.الأوراق[الورقة].الارتفاع() مثل ع32;
+        ليكن الجزء: مستطيل = طابق الصورة.الجزء مع
+        | موجود(المعطى) -> المعطى
+        | لا_شيء -> أنشئ_مستطيلا(0.0، 0.0، العرض، الارتفاع);
+        هذا.بايتات.متجه4(الصورة.سين، الصورة.صاد، الصورة.عرض، الصورة.ارتفاع);
+        هذا.بايتات.متجه4(
+            الجزء.س() / العرض، الجزء.ص() / الارتفاع، الجزء.الأيمن() / العرض، الجزء.الأسفل() / الارتفاع
+        );
+        هذا.بايتات.متجه4(الصورة.المحور_س، الصورة.المحور_ص، الصورة.دوران، 0.0);
+        اكتب_لونا(&متغير هذا.بايتات، الصورة.اللون);
+        ليكن عدد_الدفعات: عدد = الطول(هذا.الدفعات);
+        إذا (عدد_الدفعات > 0 && هذا.الدفعات[عدد_الدفعات - 1].الورقة == الورقة) {
+            هذا.الدفعات[عدد_الدفعات - 1].عدد_كلي := هذا.الدفعات[عدد_الدفعات - 1].عدد_كلي + 1;
+        } وإلا {
+            ألحق(هذا.الدفعات، { الورقة: الورقة، الأول: هذا.عدد_كلي، عدد_كلي: 1 });
+        };
+        هذا.عدد_كلي := هذا.عدد_كلي + 1;
+    }
+
+    عام عرف العدد مرادف count(هذا: &الذات): عدد { أرجع هذا.عدد_كلي; }
+
+    // How many draws they take.
+    عام عرف عدد_الرسوم مرادف draw_count(هذا: &الذات): عدد { أرجع الطول(هذا.الدفعات); }
+
+    // Sends the sprites to the card, before the pass that draws them is opened.
+    عام عرف جهز مرادف prepare(هذا: &متغير الذات، الجهاز: &متغير جهاز): نتيجة منطقي، خطأ_رسوميات {
+        ليكن المطلوب: عدد = هذا.بايتات.عدد_البايتات();
+        إذا (المطلوب == 0) { أرجع نجح(صواب); };
+        إذا (المطلوب > هذا.المخزن.الحجم()) {
+            ليكن السعة: متغير عدد = هذا.المخزن.الحجم();
+            طالما (السعة < المطلوب) { السعة := السعة * 2; }
+            هذا.المخزن := الجهاز.أنشئ_مخزنا(
+                &أنشئ_خيارات_مخزن(استعمال_مخزن.رؤوس()، السعة).بتحديث(نوع_تحديث.متدفق())، &[]
+            )?;
+        };
+        أرجع الجهاز.اكتب_مخزنا(&هذا.المخزن، 0، هذا.بايتات.البايتات());
+    }
+
+    // Draws them in an open pass. `view` takes the world to a screen of `width` by `height`: that of a camera, or the
+    // identity for places on the screen.
+    عام عرف ارسم مرادف draw(
+        هذا: &الذات، التمريرة: &متغير تمريرة_رسم<'_>، المنظر: &تحويل، العرض: ع32، الارتفاع: ع32
+    ): فراغ {
+        إذا (هذا.عدد_كلي == 0) { أرجع; };
+        ليكن (أ، ب، ج، د، س، ص): (ع32، ع32، ع32، ع32، ع32، ع32) = المنظر.القيم();
+        ليكن العالم: متغير كاتب_بايتات = أنشئ_كاتب_بايتات();
+        // From the screen on to the square from -1 to 1, whose y goes up.
+        العالم.متجه4(أ * 2.0 / العرض، -ب * 2.0 / الارتفاع، ج * 2.0 / العرض، -د * 2.0 / الارتفاع);
+        العالم.متجه4(س * 2.0 / العرض - 1.0، 1.0 - ص * 2.0 / الارتفاع، 0.0، 0.0);
+        التمريرة.اختر_خطا(&هذا.الخط);
+        التمريرة.ضع_بيانات(0، العالم.البايتات());
+        لكل الدفعة في &هذا.الدفعات {
+            التمريرة.اربط(&أنشئ_مجموعة_ربط().مع_نسيج(0، &هذا.الأوراق[الدفعة.الورقة]، &هذا.المأخذ));
+            التمريرة.اربط_رؤوسا(0، &هذا.المخزن، الدفعة.الأول * بايتات_الكائن);
+            التمريرة.ارسم_نسخا(0، 4، الدفعة.عدد_كلي);
+        }
+    }
+}
+
+ليكن رؤوس_أوبن_جي_إل: نص = «
+layout(location = 0) in vec4 a_place;
+layout(location = 1) in vec4 a_part;
+layout(location = 2) in vec4 a_turn;
+layout(location = 3) in vec4 a_tint;
+layout(std140) uniform World { vec4 turn; vec4 move; };
+out vec2 v_uv;
+flat out vec4 v_part;
+flat out vec4 v_tint;
+
+void main() {
+    vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+    vec2 p = (corner - a_turn.xy) * a_place.zw;
+    float s = sin(a_turn.z);
+    float c = cos(a_turn.z);
+    vec2 world = a_place.xy + vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+    v_uv = mix(a_part.xy, a_part.zw, corner);
+    v_part = a_part;
+    v_tint = vec4(a_tint.rgb * a_tint.a, a_tint.a);
+    gl_Position = gpu_position(vec4(turn.xy * world.x + turn.zw * world.y + move.xy, 0.0, 1.0));
+}
+»;
+
+ليكن بكسلات_أوبن_جي_إل: نص = «
+in vec2 v_uv;
+flat in vec4 v_part;
+flat in vec4 v_tint;
+uniform sampler2D sheet;
+layout(location = 0) out vec4 color;
+
+void main() {
+    vec2 rim = 0.5 / vec2(textureSize(sheet, 0));
+    vec2 low = min(v_part.xy, v_part.zw) + rim;
+    vec2 high = max(v_part.xy, v_part.zw) - rim;
+    color = textureGrad(sheet, clamp(v_uv, low, max(low, high)), dFdx(v_uv), dFdy(v_uv)) * v_tint;
+}
+»;
+
+ليكن شيفرة_دايركت_ثري_دي: نص = «
+cbuffer World : register(b0) { float4 turn; float4 move; };
+Texture2D sheet : register(t0);
+SamplerState sheet_sampler : register(s0);
+
+struct Sprite {
+    float4 place : LOC0;
+    float4 part : LOC1;
+    float4 spin : LOC2;
+    float4 tint : LOC3;
+};
+
+struct Varying {
+    float4 position : SV_Position;
+    float2 uv : PLACE;
+    nointerpolation float4 part : PART;
+    nointerpolation float4 tint : TINT;
+};
+
+Varying vertex_main(Sprite input, uint index : SV_VertexID) {
+    float2 corner = float2(float(index & 1), float(index >> 1));
+    float2 p = (corner - input.spin.xy) * input.place.zw;
+    float s = sin(input.spin.z);
+    float c = cos(input.spin.z);
+    float2 world = input.place.xy + float2(c * p.x - s * p.y, s * p.x + c * p.y);
+    Varying result;
+    result.position = float4(turn.xy * world.x + turn.zw * world.y + move.xy, 0.0, 1.0);
+    result.uv = lerp(input.part.xy, input.part.zw, corner);
+    result.part = input.part;
+    result.tint = float4(input.tint.rgb * input.tint.a, input.tint.a);
+    return result;
+}
+
+float4 fragment_main(Varying input) : SV_Target0 {
+    float2 size;
+    sheet.GetDimensions(size.x, size.y);
+    float2 rim = 0.5 / size;
+    float2 low = min(input.part.xy, input.part.zw) + rim;
+    float2 high = max(input.part.xy, input.part.zw) - rim;
+    float2 uv = clamp(input.uv, low, max(low, high));
+    return sheet.SampleGrad(sheet_sampler, uv, ddx(input.uv), ddy(input.uv)) * input.tint;
+}
+»;
+
+ليكن شيفرة_ميتال: نص = «
+#include <metal_stdlib>
+using namespace metal;
+
+struct World { float4 turn; float4 move; };
+
+struct Sprite {
+    float4 place [[attribute(0)]];
+    float4 part [[attribute(1)]];
+    float4 spin [[attribute(2)]];
+    float4 tint [[attribute(3)]];
+};
+
+struct Varying {
+    float4 position [[position]];
+    float2 uv;
+    float4 part [[flat]];
+    float4 tint [[flat]];
+};
+
+vertex Varying vertex_main(Sprite input [[stage_in]], uint index [[vertex_id]], constant World& world [[buffer(0)]]) {
+    float2 corner = float2(float(index & 1), float(index >> 1));
+    float2 p = (corner - input.spin.xy) * input.place.zw;
+    float s = sin(input.spin.z);
+    float c = cos(input.spin.z);
+    float2 place = input.place.xy + float2(c * p.x - s * p.y, s * p.x + c * p.y);
+    Varying result;
+    result.position = float4(world.turn.xy * place.x + world.turn.zw * place.y + world.move.xy, 0.0, 1.0);
+    result.uv = mix(input.part.xy, input.part.zw, corner);
+    result.part = input.part;
+    result.tint = float4(input.tint.rgb * input.tint.a, input.tint.a);
+    return result;
+}
+
+fragment float4 fragment_main(
+    Varying input [[stage_in]], texture2d<float> sheet [[texture(0)]], sampler sheet_sampler [[sampler(0)]]
+) {
+    float2 rim = 0.5 / float2(sheet.get_width(), sheet.get_height());
+    float2 low = min(input.part.xy, input.part.zw) + rim;
+    float2 high = max(input.part.xy, input.part.zw) - rim;
+    float2 uv = clamp(input.uv, low, max(low, high));
+    return sheet.sample(sheet_sampler, uv, gradient2d(dfdx(input.uv), dfdy(input.uv))) * input.tint;
+}
+»;
+
+عام مرادف sprite = كائن_رسومي;
+عام مرادف new_sprite = أنشئ_كائنا_رسوميا;
+عام مرادف sprite_painter = رسام_الكائنات;
+عام مرادف new_sprite_painter = أنشئ_رسام_كائنات;
+عام مرادف texture_from_image = نسيج_من_صورة;
