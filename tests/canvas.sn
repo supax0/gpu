@@ -114,8 +114,11 @@ def a_clip_by_stencil(): unit {
 def bytes_of_a_rectangle(): unit {
     let painter: mutable gpu_painter = new_frame(200.0, 100.0, 2.0);
     painter.fill_rectangle(&new_rectangle(10.0, 10.0, 50.0, 20.0), 4.0, color_from_hex(0x112233));
+    painter.fill_rectangle(&new_rectangle(30.0, 40.0, 50.0, 20.0), 0.0, color_from_hex(0x112233));
     let bytes: &vector u8 = painter.recorder().rectangle_data();
-    assert(length(*bytes) == rectangle_bytes && rectangle_bytes == 132);
+    assert(length(*bytes) == rectangle_bytes * 2 && rectangle_bytes == 132);
+    // The second one starts where the first one ends.
+    assert(read_float32(bytes, 132) == 60.0 && read_float32(bytes, 136) == 80.0);
     // The box in pixels, then its corners, then its kind.
     assert(read_float32(bytes, 0) == 20.0 && read_float32(bytes, 4) == 20.0);
     assert(read_float32(bytes, 8) == 120.0 && read_float32(bytes, 12) == 60.0);

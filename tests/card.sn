@@ -4,6 +4,8 @@
 import std.panicking;
 import std.io.stdio.println;
 import graphics.color;
+import graphics.image;
+import graphics.path;
 import graphics.rectangle;
 import gpu;
 
@@ -179,6 +181,56 @@ def the_painter_gives_the_asked_colors(): unit {
     assert(near(&picture, (10 * 64 + 50) * 4, [0, 0, 0, 255]));
     assert(near(&picture, (36 * 64 + 36) * 4, [0, 128, 0, 255]));
     assert(near(&picture, (50 * 64 + 50) * 4, [0, 128, 0, 255]));
+}
+
+@@test
+def the_painter_fills_a_large_star(): unit {
+    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
+    let target: texture = accepted(device.create_texture(&new_texture_options(400, 400, texture_format.rgba8()).render_target()));
+    let painter: mutable gpu_painter = new_gpu_painter();
+    painter.begin_frame(400.0, 400.0, 1.0);
+    painter.fill_rectangle(&new_rectangle(0.0, 0.0, 400.0, 400.0), 0.0, color_from_hex(0x000000));
+    let star: mutable path = new_path();
+    star.move_to(150.0, 0.0);
+    star.line_to(240.0, 290.0);
+    star.line_to(0.0, 110.0);
+    star.line_to(300.0, 110.0);
+    star.line_to(60.0, 290.0);
+    star.close();
+    painter.fill_path(&star, 0.0, 0.5, color_from_hex(0xFF0000));
+    accepted(painter.end_frame(&mutable device, &target.target()));
+    let picture: vector u8 = accepted(device.read_texture(&target));
+    // The middle, a tip, and between two tips.
+    assert(near(&picture, (150 * 400 + 150) * 4, [255, 0, 0, 255]));
+    assert(near(&picture, (130 * 400 + 50) * 4, [255, 0, 0, 255]));
+    assert(near(&picture, (280 * 400 + 150) * 4, [0, 0, 0, 255]));
+    // The edge at 110.5 is soft.
+    assert(near(&picture, (110 * 400 + 40) * 4, [128, 0, 0, 255]));
+}
+
+@@test
+def sprites_of_one_draw(): unit {
+    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
+    let target: texture = accepted(device.create_texture(&new_texture_options(64, 64, texture_format.rgba8()).render_target()));
+    let painter: mutable sprite_painter = accepted(new_sprite_painter(&mutable device, texture_format.rgba8(), filter.nearest()));
+    let picture_of_two: mutable image = new_image(2, 1);
+    picture_of_two.set_pixel(0, 0, color_from_hex(0xFF0000));
+    picture_of_two.set_pixel(1, 0, color_from_hex(0x00FF00));
+    let sheet: int = painter.add_sheet(accepted(texture_from_image(&mutable device, &picture_of_two)));
+    painter.begin();
+    painter.add(sheet, &new_sprite(16.0, 16.0, 16.0, 16.0).part(new_rectangle(0.0, 0.0, 1.0, 1.0)));
+    painter.add(sheet, &new_sprite(48.0, 16.0, 16.0, 16.0).part(new_rectangle(1.0, 0.0, 1.0, 1.0)));
+    painter.add(sheet, &new_sprite(48.0, 48.0, 16.0, 16.0).part(new_rectangle(0.0, 0.0, 1.0, 1.0)));
+    assert(painter.draw_count() == 1);
+    accepted(painter.prepare(&mutable device));
+    let pass: mutable render_pass = accepted(device.begin_pass(new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 1.0, 1.0))));
+    painter.draw(&mutable pass, &identity(), 64.0, 64.0);
+    accepted(pass.end());
+    let picture: vector u8 = accepted(device.read_texture(&target));
+    assert(near(&picture, (16 * 64 + 16) * 4, [255, 0, 0, 255]));
+    assert(near(&picture, (16 * 64 + 48) * 4, [0, 255, 0, 255]));
+    assert(near(&picture, (48 * 64 + 48) * 4, [255, 0, 0, 255]));
+    assert(near(&picture, (48 * 64 + 16) * 4, [0, 0, 255, 255]));
 }
 
 @@test
