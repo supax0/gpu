@@ -17,7 +17,7 @@ out vec4 v_tint;
 
 void main() {
     v_tint = tint;
-    gl_Position = gpu_position(vec4(place + move.xy, 0.5, 1.0));
+    gl_Position = gpu_position(vec4(place + move.xy, 0.5 + move.z, 1.0));
 }
 »;
 
@@ -35,7 +35,7 @@ struct Varying { float4 position : SV_Position; float4 tint : TINT; };
 
 Varying vertex_main(float2 place : LOC0, float4 tint : LOC1) {
     Varying result;
-    result.position = float4(place + move.xy, 0.5, 1.0);
+    result.position = float4(place + move.xy, 0.5 + move.z, 1.0);
     result.tint = tint;
     return result;
 }
@@ -53,7 +53,7 @@ struct Varying { float4 position [[position]]; float4 tint; };
 
 vertex Varying vertex_main(Corner input [[stage_in]], constant Move& move [[buffer(0)]]) {
     Varying result;
-    result.position = float4(input.place + move.move.xy, 0.5, 1.0);
+    result.position = float4(input.place + move.move.xy, 0.5 + move.move.z, 1.0);
     result.tint = input.tint;
     return result;
 }
@@ -92,16 +92,22 @@ def accepted<t>(outcome: result t, gpu_error): t {
     | err(error) -> { panic(error.message(message_language.english())); };
 }
 
-// The card of this machine, or nothing after printing why.
-def card(): option device {
-    match open_device(new_device_options().allow_software()) with
-    | ok(opened) -> { return some(opened); }
-    | err(gpu_error.no_device(reason)) -> {
-        println("The test was skipped, for there is no card here:");
-        println(reason);
+// A device of each backend that this machine can open, or none after printing why.
+def cards(): vector device {
+    let opened: mutable vector device = [];
+    let kinds: vector backend_kind = [
+        backend_kind.metal(), backend_kind.direct3d11(), backend_kind.vulkan(), backend_kind.opengl(), backend_kind.opengl_es()
+    ];
+    for kind in kinds {
+        match open_device(new_device_options().backend(kind).allow_software()) with
+        | ok(card) -> { append(opened, card); }
+        | err(gpu_error.no_device(reason)) -> {
+            println("A backend was skipped, for it has no card here:");
+            println(reason);
+        }
+        | err(error) -> { panic(error.message(message_language.english())); };
     }
-    | err(error) -> { panic(error.message(message_language.english())); };
-    return none;
+    return opened;
 }
 
 def near(bytes: &vector u8, place: int, expected: [] int): bool {
@@ -114,159 +120,238 @@ def near(bytes: &vector u8, place: int, expected: [] int): bool {
 
 @@test
 def a_texture_returns_as_written(): unit {
-    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
-    let pixels: mutable vector u8 = [];
-    for i in 0..3 * 2 * 4 { append(pixels, (i * 10) as u8); }
-    let texture: texture = accepted(device.create_texture_from(
-        &new_texture_options(3, 2, texture_format.rgba8()), &pixels
-    ));
-    assert(accepted(device.read_texture(&texture)) == pixels);
-    accepted(device.write_texture_part(&texture, 0, 0, 2, 1, 1, 1, &[1, 2, 3, 4]));
-    let part: vector u8 = accepted(device.read_texture_part(&texture, 0, 0, 1, 1, 2, 1));
-    let wanted: vector u8 = [160, 170, 180, 190, 1, 2, 3, 4];
-    assert(part == wanted);
+    for opened in cards() {
+        let device: mutable device = opened;
+        let pixels: mutable vector u8 = [];
+        for i in 0..3 * 2 * 4 { append(pixels, (i * 10) as u8); }
+        let texture: texture = accepted(device.create_texture_from(
+            &new_texture_options(3, 2, texture_format.rgba8()), &pixels
+        ));
+        assert(accepted(device.read_texture(&texture)) == pixels);
+        accepted(device.write_texture_part(&texture, 0, 0, 2, 1, 1, 1, &[1, 2, 3, 4]));
+        let part: vector u8 = accepted(device.read_texture_part(&texture, 0, 0, 1, 1, 2, 1));
+        let wanted: vector u8 = [160, 170, 180, 190, 1, 2, 3, 4];
+        assert(part == wanted);
+    }
 }
 
 @@test
 def the_first_row_is_the_top(): unit {
-    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
-    let format: texture_format = texture_format.rgba8();
-    let target: texture = accepted(device.create_texture(&new_texture_options(8, 8, format).render_target()));
-    let shader: shader = accepted(device.create_shader(&new_shader_options()
-        .uniforms(0, &"Move", 16)
-        .metal(&metal_code)
-        .direct3d(&direct3d_code)
-        .opengl(&opengl_vertices, &opengl_pixels)));
-    let pipeline: pipeline = accepted(device.create_pipeline(&shader, new_pipeline_options()
-        .vertex_buffer(24, false)
-        .attribute(0, vertex_format.float2(), 0)
-        .attribute(1, vertex_format.float4(), 8)
-        .color_target(format)));
-    // A red triangle that covers the upper half of the target once the uniforms move it up by a half.
-    let bytes: vector u8 = bytes_from_floats(&[
-        -1.0, -0.5, 1.0, 0.0, 0.0, 1.0, 3.0, -0.5, 1.0, 0.0, 0.0, 1.0, -1.0, 3.5, 1.0, 0.0, 0.0, 1.0
-    ]);
-    let vertices: buffer = accepted(device.create_buffer(
-        &new_buffer_options(buffer_usage.vertex(), length(bytes)), &bytes
-    ));
-    let options: pass_options = new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 1.0, 1.0));
-    let pass: mutable render_pass = accepted(device.begin_pass(options));
-    pass.set_pipeline(&pipeline);
-    pass.set_vertex_buffer(0, &vertices, 0);
-    pass.set_uniforms(0, &bytes_from_floats(&[0.0, 0.5, 0.0, 0.0]));
-    pass.draw(0, 3);
-    assert(accepted(pass.end()) == 1);
-    let picture: vector u8 = accepted(device.read_texture(&target));
-    assert(near(&picture, (1 * 8 + 1) * 4, [255, 0, 0, 255]));
-    assert(near(&picture, (6 * 8 + 1) * 4, [0, 0, 255, 255]));
+    for opened in cards() {
+        let device: mutable device = opened;
+        let format: texture_format = texture_format.rgba8();
+        let target: texture = accepted(device.create_texture(&new_texture_options(8, 8, format).render_target()));
+        let shader: shader = accepted(device.create_shader(&new_shader_options()
+            .uniforms(0, &"Move", 16)
+            .metal(&metal_code)
+            .direct3d(&direct3d_code)
+            .vulkan(&include_bytes!("shaders/triangle.vert.spv"), &include_bytes!("shaders/triangle.frag.spv"))
+            .opengl(&opengl_vertices, &opengl_pixels)));
+        let pipeline: pipeline = accepted(device.create_pipeline(&shader, new_pipeline_options()
+            .vertex_buffer(24, false)
+            .attribute(0, vertex_format.float2(), 0)
+            .attribute(1, vertex_format.float4(), 8)
+            .color_target(format)));
+        // A red triangle that covers the upper half of the target once the uniforms move it up by a half.
+        let bytes: vector u8 = bytes_from_floats(&[
+            -1.0, -0.5, 1.0, 0.0, 0.0, 1.0, 3.0, -0.5, 1.0, 0.0, 0.0, 1.0, -1.0, 3.5, 1.0, 0.0, 0.0, 1.0
+        ]);
+        let vertices: buffer = accepted(device.create_buffer(
+            &new_buffer_options(buffer_usage.vertex(), length(bytes)), &bytes
+        ));
+        let options: pass_options = new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 1.0, 1.0));
+        let pass: mutable render_pass = accepted(device.begin_pass(options));
+        pass.set_pipeline(&pipeline);
+        pass.set_vertex_buffer(0, &vertices, 0);
+        pass.set_uniforms(0, &bytes_from_floats(&[0.0, 0.5, 0.0, 0.0]));
+        pass.draw(0, 3);
+        assert(accepted(pass.end()) == 1);
+        let picture: vector u8 = accepted(device.read_texture(&target));
+        assert(near(&picture, (1 * 8 + 1) * 4, [255, 0, 0, 255]));
+        assert(near(&picture, (6 * 8 + 1) * 4, [0, 0, 255, 255]));
+    }
 }
 
 @@test
 def the_painter_gives_the_asked_colors(): unit {
-    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
-    let target: texture = accepted(device.create_texture(&new_texture_options(64, 64, texture_format.rgba8()).render_target()));
-    let painter: mutable gpu_painter = new_gpu_painter();
-    painter.begin_frame(64.0, 64.0, 1.0);
-    let whole: rectangle = new_rectangle(0.0, 0.0, 64.0, 64.0);
-    painter.fill_rectangle(&whole, 0.0, color_from_hex(0x000000));
-    painter.fill_rectangle(&new_rectangle(0.0, 0.0, 32.0, 32.0), 0.0, color_from_hex(0xFF0000));
-    // Two rectangles overlap in a layer of half opacity: where they do, the color is the same.
-    painter.push_layer(&whole, 0.5);
-    painter.fill_rectangle(&new_rectangle(32.0, 32.0, 32.0, 32.0), 0.0, color_from_hex(0x00FF00));
-    painter.fill_rectangle(&new_rectangle(40.0, 40.0, 24.0, 24.0), 0.0, color_from_hex(0x00FF00));
-    painter.pop_layer();
-    accepted(painter.end_frame(&mutable device, &target.target()));
-    let picture: vector u8 = accepted(device.read_texture(&target));
-    assert(near(&picture, (10 * 64 + 10) * 4, [255, 0, 0, 255]));
-    assert(near(&picture, (10 * 64 + 50) * 4, [0, 0, 0, 255]));
-    assert(near(&picture, (36 * 64 + 36) * 4, [0, 128, 0, 255]));
-    assert(near(&picture, (50 * 64 + 50) * 4, [0, 128, 0, 255]));
+    for opened in cards() {
+        let device: mutable device = opened;
+        let target: texture = accepted(device.create_texture(&new_texture_options(64, 64, texture_format.rgba8()).render_target()));
+        let painter: mutable gpu_painter = new_gpu_painter();
+        painter.begin_frame(64.0, 64.0, 1.0);
+        let whole: rectangle = new_rectangle(0.0, 0.0, 64.0, 64.0);
+        painter.fill_rectangle(&whole, 0.0, color_from_hex(0x000000));
+        painter.fill_rectangle(&new_rectangle(0.0, 0.0, 32.0, 32.0), 0.0, color_from_hex(0xFF0000));
+        // Two rectangles overlap in a layer of half opacity: where they do, the color is the same.
+        painter.push_layer(&whole, 0.5);
+        painter.fill_rectangle(&new_rectangle(32.0, 32.0, 32.0, 32.0), 0.0, color_from_hex(0x00FF00));
+        painter.fill_rectangle(&new_rectangle(40.0, 40.0, 24.0, 24.0), 0.0, color_from_hex(0x00FF00));
+        painter.pop_layer();
+        accepted(painter.end_frame(&mutable device, &target.target()));
+        let picture: vector u8 = accepted(device.read_texture(&target));
+        assert(near(&picture, (10 * 64 + 10) * 4, [255, 0, 0, 255]));
+        assert(near(&picture, (10 * 64 + 50) * 4, [0, 0, 0, 255]));
+        assert(near(&picture, (36 * 64 + 36) * 4, [0, 128, 0, 255]));
+        assert(near(&picture, (50 * 64 + 50) * 4, [0, 128, 0, 255]));
+    }
 }
 
 @@test
 def the_painter_fills_a_large_star(): unit {
-    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
-    let target: texture = accepted(device.create_texture(&new_texture_options(400, 400, texture_format.rgba8()).render_target()));
-    let painter: mutable gpu_painter = new_gpu_painter();
-    painter.begin_frame(400.0, 400.0, 1.0);
-    painter.fill_rectangle(&new_rectangle(0.0, 0.0, 400.0, 400.0), 0.0, color_from_hex(0x000000));
-    let star: mutable path = new_path();
-    star.move_to(150.0, 0.0);
-    star.line_to(240.0, 290.0);
-    star.line_to(0.0, 110.0);
-    star.line_to(300.0, 110.0);
-    star.line_to(60.0, 290.0);
-    star.close();
-    painter.fill_path(&star, 0.0, 0.5, color_from_hex(0xFF0000));
-    accepted(painter.end_frame(&mutable device, &target.target()));
-    let picture: vector u8 = accepted(device.read_texture(&target));
-    // The middle, a tip, and between two tips.
-    assert(near(&picture, (150 * 400 + 150) * 4, [255, 0, 0, 255]));
-    assert(near(&picture, (130 * 400 + 50) * 4, [255, 0, 0, 255]));
-    assert(near(&picture, (280 * 400 + 150) * 4, [0, 0, 0, 255]));
-    // The edge at 110.5 is soft.
-    assert(near(&picture, (110 * 400 + 40) * 4, [128, 0, 0, 255]));
+    for opened in cards() {
+        let device: mutable device = opened;
+        let target: texture = accepted(device.create_texture(&new_texture_options(400, 400, texture_format.rgba8()).render_target()));
+        let painter: mutable gpu_painter = new_gpu_painter();
+        painter.begin_frame(400.0, 400.0, 1.0);
+        painter.fill_rectangle(&new_rectangle(0.0, 0.0, 400.0, 400.0), 0.0, color_from_hex(0x000000));
+        let star: mutable path = new_path();
+        star.move_to(150.0, 0.0);
+        star.line_to(240.0, 290.0);
+        star.line_to(0.0, 110.0);
+        star.line_to(300.0, 110.0);
+        star.line_to(60.0, 290.0);
+        star.close();
+        painter.fill_path(&star, 0.0, 0.5, color_from_hex(0xFF0000));
+        accepted(painter.end_frame(&mutable device, &target.target()));
+        let picture: vector u8 = accepted(device.read_texture(&target));
+        // The middle, a tip, and between two tips.
+        assert(near(&picture, (150 * 400 + 150) * 4, [255, 0, 0, 255]));
+        assert(near(&picture, (130 * 400 + 50) * 4, [255, 0, 0, 255]));
+        assert(near(&picture, (280 * 400 + 150) * 4, [0, 0, 0, 255]));
+        // The edge at 110.5 is soft.
+        assert(near(&picture, (110 * 400 + 40) * 4, [128, 0, 0, 255]));
+    }
 }
 
 @@test
 def sprites_of_one_draw(): unit {
-    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
-    let target: texture = accepted(device.create_texture(&new_texture_options(64, 64, texture_format.rgba8()).render_target()));
-    let painter: mutable sprite_painter = accepted(new_sprite_painter(&mutable device, texture_format.rgba8(), filter.nearest()));
-    let picture_of_two: mutable image = new_image(2, 1);
-    picture_of_two.set_pixel(0, 0, color_from_hex(0xFF0000));
-    picture_of_two.set_pixel(1, 0, color_from_hex(0x00FF00));
-    let sheet: int = painter.add_sheet(accepted(texture_from_image(&mutable device, &picture_of_two)));
-    painter.begin();
-    painter.add(sheet, &new_sprite(16.0, 16.0, 16.0, 16.0).part(new_rectangle(0.0, 0.0, 1.0, 1.0)));
-    painter.add(sheet, &new_sprite(48.0, 16.0, 16.0, 16.0).part(new_rectangle(1.0, 0.0, 1.0, 1.0)));
-    painter.add(sheet, &new_sprite(48.0, 48.0, 16.0, 16.0).part(new_rectangle(0.0, 0.0, 1.0, 1.0)));
-    assert(painter.draw_count() == 1);
-    accepted(painter.prepare(&mutable device));
-    let pass: mutable render_pass = accepted(device.begin_pass(new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 1.0, 1.0))));
-    painter.draw(&mutable pass, &identity(), 64.0, 64.0);
-    accepted(pass.end());
-    let picture: vector u8 = accepted(device.read_texture(&target));
-    assert(near(&picture, (16 * 64 + 16) * 4, [255, 0, 0, 255]));
-    assert(near(&picture, (16 * 64 + 48) * 4, [0, 255, 0, 255]));
-    assert(near(&picture, (48 * 64 + 48) * 4, [255, 0, 0, 255]));
-    assert(near(&picture, (48 * 64 + 16) * 4, [0, 0, 255, 255]));
+    for opened in cards() {
+        let device: mutable device = opened;
+        let target: texture = accepted(device.create_texture(&new_texture_options(64, 64, texture_format.rgba8()).render_target()));
+        let painter: mutable sprite_painter = accepted(new_sprite_painter(&mutable device, texture_format.rgba8(), filter.nearest()));
+        let picture_of_two: mutable image = new_image(2, 1);
+        picture_of_two.set_pixel(0, 0, color_from_hex(0xFF0000));
+        picture_of_two.set_pixel(1, 0, color_from_hex(0x00FF00));
+        let sheet: int = painter.add_sheet(accepted(texture_from_image(&mutable device, &picture_of_two)));
+        painter.begin();
+        painter.add(sheet, &new_sprite(16.0, 16.0, 16.0, 16.0).part(new_rectangle(0.0, 0.0, 1.0, 1.0)));
+        painter.add(sheet, &new_sprite(48.0, 16.0, 16.0, 16.0).part(new_rectangle(1.0, 0.0, 1.0, 1.0)));
+        painter.add(sheet, &new_sprite(48.0, 48.0, 16.0, 16.0).part(new_rectangle(0.0, 0.0, 1.0, 1.0)));
+        assert(painter.draw_count() == 1);
+        accepted(painter.prepare(&mutable device));
+        let pass: mutable render_pass = accepted(device.begin_pass(new_pass_options().clear(target.target(), new_color_value(0.0, 0.0, 1.0, 1.0))));
+        painter.draw(&mutable pass, &identity(), 64.0, 64.0);
+        accepted(pass.end());
+        let picture: vector u8 = accepted(device.read_texture(&target));
+        assert(near(&picture, (16 * 64 + 16) * 4, [255, 0, 0, 255]));
+        assert(near(&picture, (16 * 64 + 48) * 4, [0, 255, 0, 255]));
+        assert(near(&picture, (48 * 64 + 48) * 4, [255, 0, 0, 255]));
+        assert(near(&picture, (48 * 64 + 16) * 4, [0, 0, 255, 255]));
+    }
 }
 
 @@test
 def a_shader_error_explains_itself(): unit {
-    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
-    let options: shader_options = new_shader_options()
-        .metal(&"vertex float4 vertex_main() { return missing; }")
-        .direct3d(&"float4 vertex_main() : SV_Position { return missing; }")
-        .opengl(&"void main() { gl_Position = missing; }", &"void main() {}");
-    match device.create_shader(&options) with
-    | ok(_) -> { panic("accepted a shader with an error"); }
-    | err(gpu_error.invalid_shader(_)) -> { }
-    | err(error) -> { panic(error.message(message_language.english())); };
+    for opened in cards() {
+        let device: mutable device = opened;
+        let options: shader_options = new_shader_options()
+            .metal(&"vertex float4 vertex_main() { return missing; }")
+            .direct3d(&"float4 vertex_main() : SV_Position { return missing; }")
+            .vulkan(&[1, 2, 3, 4], &[])
+            .opengl(&"void main() { gl_Position = missing; }", &"void main() {}");
+        match device.create_shader(&options) with
+        | ok(_) -> { panic("accepted a shader with an error"); }
+        | err(gpu_error.invalid_shader(_)) -> { }
+        | err(error) -> { panic(error.message(message_language.english())); };
+    }
 }
 
 @@test
 def computing_on_the_card(): unit {
-    let device: mutable device = match card() with | some(opened) -> opened | none -> { return; };
-    if (!device.limits().can_compute()) {
-        println("The test was skipped, for this card does not compute.");
-        return;
-    };
-    let shader: shader = accepted(device.create_shader(&new_compute_shader_options(4, 1, 1)
-        .storage(0, false)
-        .metal(&metal_compute)
-        .direct3d(&direct3d_compute)
-        .opengl_compute(&opengl_compute)));
-    let pipeline: compute_pipeline = accepted(device.create_compute_pipeline(&shader));
-    let values: buffer = accepted(device.create_buffer(
-        &new_buffer_options(buffer_usage.storage(), 32), &bytes_from_indices32(&[0, 1, 2, 3, 4, 5, 6, 7])
-    ));
-    let pass: mutable compute_pass = accepted(device.begin_compute());
-    pass.set_pipeline(&pipeline);
-    pass.set_bindings(&new_bind_group().storage(0, &values));
-    pass.dispatch(2, 1, 1);
-    accepted(pass.end());
-    let outcome: vector u8 = accepted(device.read_buffer(&values, 0, 32));
-    for i in 0..8 { assert(read_uint32(&outcome, i * 4) == (i * 3 + 1) as u32); }
+    for opened in cards() {
+        let device: mutable device = opened;
+        if (!device.limits().can_compute()) {
+            println("The test was skipped, for this card does not compute.");
+            continue;
+        };
+        let shader: shader = accepted(device.create_shader(&new_compute_shader_options(4, 1, 1)
+            .storage(0, false)
+            .metal(&metal_compute)
+            .direct3d(&direct3d_compute)
+            .vulkan_compute(&include_bytes!("shaders/values.comp.spv"))
+            .opengl_compute(&opengl_compute)));
+        let pipeline: compute_pipeline = accepted(device.create_compute_pipeline(&shader));
+        let values: buffer = accepted(device.create_buffer(
+            &new_buffer_options(buffer_usage.storage(), 32), &bytes_from_indices32(&[0, 1, 2, 3, 4, 5, 6, 7])
+        ));
+        let pass: mutable compute_pass = accepted(device.begin_compute());
+        pass.set_pipeline(&pipeline);
+        pass.set_bindings(&new_bind_group().storage(0, &values));
+        pass.dispatch(2, 1, 1);
+        accepted(pass.end());
+        let outcome: vector u8 = accepted(device.read_buffer(&values, 0, 32));
+        for i in 0..8 { assert(read_uint32(&outcome, i * 4) == (i * 3 + 1) as u32); }
+    }
+}
+
+// Two triangles, one of them turned over, into a target of four samples, resolved into a texture whose smaller levels are made
+// from the first. The indices skip the first vertex, and the vertices are written twice before they are drawn.
+@@test
+def depth_samples_and_levels(): unit {
+    for opened in cards() {
+        let device: mutable device = opened;
+        let format: texture_format = texture_format.rgba8();
+        let depth_format: texture_format = texture_format.depth32_float_stencil8();
+        let samples: texture = accepted(device.create_texture(&new_texture_options(16, 16, format).samples(4).render_target()));
+        let depth: texture = accepted(device.create_texture(&new_texture_options(16, 16, depth_format).samples(4).render_target()));
+        let target: texture = accepted(device.create_texture(&new_texture_options(16, 16, format).all_mip_levels().render_target()));
+        let shader: shader = accepted(device.create_shader(&new_shader_options()
+            .uniforms(0, &"Move", 16)
+            .metal(&metal_code)
+            .direct3d(&direct3d_code)
+            .vulkan(&include_bytes!("shaders/triangle.vert.spv"), &include_bytes!("shaders/triangle.frag.spv"))
+            .opengl(&opengl_vertices, &opengl_pixels)));
+        let pipeline: pipeline = accepted(device.create_pipeline(&shader, new_pipeline_options()
+            .vertex_buffer(24, false)
+            .attribute(0, vertex_format.float2(), 0)
+            .attribute(1, vertex_format.float4(), 8)
+            .color_target(format)
+            .samples(4)
+            .depth(depth_format, compare_function.less(), true)
+            .culling(cull_mode.back(), front_face.counter_clockwise())));
+        let vertices: buffer = accepted(device.create_buffer(
+            &new_buffer_options(buffer_usage.vertex(), 96).update(update_kind.streaming()), &[]
+        ));
+        let indices: buffer = accepted(device.create_buffer(
+            &new_buffer_options(buffer_usage.index(), 12), &bytes_from_indices16(&[1, 2, 3, 1, 3, 2])
+        ));
+        let reds: vector f32 = [0.0, 1.0];
+        for red in reds {
+            accepted(device.write_buffer(&vertices, 0, &bytes_from_floats(&[
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                -1.0, -1.0, red, 0.0, 0.0, 1.0,
+                3.0, -1.0, red, 0.0, 0.0, 1.0,
+                -1.0, 3.0, red, 0.0, 0.0, 1.0
+            ])));
+        }
+        let pass: mutable render_pass = accepted(device.begin_pass(new_pass_options()
+            .clear_and_resolve(samples.target(), new_color_value(0.0, 0.0, 1.0, 1.0), target.target())
+            .clear_depth(depth.target(), 1.0, 0)));
+        pass.set_pipeline(&pipeline);
+        pass.set_vertex_buffer(0, &vertices, 0);
+        pass.set_index_buffer(&indices, index_format.uint16(), 0);
+        // The right half, near. Then the same turned over, which is not seen.
+        pass.set_uniforms(0, &bytes_from_floats(&[1.0, 0.0, -0.25, 0.0]));
+        pass.draw_indexed(0, 3);
+        pass.set_uniforms(0, &bytes_from_floats(&[0.0, 0.0, -0.4, 0.0]));
+        pass.draw_indexed(3, 3);
+        assert(accepted(pass.end()) == 2);
+        accepted(device.generate_mip_levels(&target));
+        let picture: vector u8 = accepted(device.read_texture(&target));
+        assert(near(&picture, (8 * 16 + 2) * 4, [0, 0, 255, 255]));
+        assert(near(&picture, (8 * 16 + 13) * 4, [255, 0, 0, 255]));
+        // The last level is the mean of all.
+        let last: vector u8 = accepted(device.read_texture_part(&target, 4, 0, 0, 0, 1, 1));
+        assert(near(&last, 0, [128, 0, 128, 255]));
+    }
 }

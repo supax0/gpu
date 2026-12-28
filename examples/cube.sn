@@ -1,5 +1,5 @@
 // A lit cube that turns: vertices and indices, matrices, and a depth that hides what is behind the near side. The
-// shader has three sources, one for each language.
+// shader has a source for each backend.
 import std.io.stdio.println;
 import gpu;
 import "window/window.sn";
@@ -114,6 +114,7 @@ def run(window: &mutable example_window): result bool, gpu_error {
         .uniforms(0, &"Scene", 128)
         .metal(&metal_code)
         .direct3d(&direct3d_code)
+        .vulkan(&include_bytes!("shaders/cube.vert.spv"), &include_bytes!("shaders/cube.frag.spv"))
         .opengl(&opengl_vertices, &opengl_pixels))?;
     let pipeline: pipeline = device.create_pipeline(&shader, new_pipeline_options()
         .vertex_buffer(24, false)

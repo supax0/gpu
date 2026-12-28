@@ -203,6 +203,8 @@
     المجموعة_ع: عدد،
     ميتال: اختياري نص،
     دايركت_ثري_دي: اختياري نص،
+    فولكان: اختياري متجه ط8،
+    فولكان_للبكسلات: متجه ط8،
     أوبن_جي_إل: اختياري نص،
     أوبن_جي_إل_للبكسلات: نص،
     الروابط: متجه إعلان_ربط
@@ -216,6 +218,8 @@
         المجموعة_ع: ع،
         ميتال: لا_شيء،
         دايركت_ثري_دي: لا_شيء،
+        فولكان: لا_شيء،
+        فولكان_للبكسلات: []،
         أوبن_جي_إل: لا_شيء،
         أوبن_جي_إل_للبكسلات: ""،
         الروابط: []
@@ -234,6 +238,9 @@
     // - Metal: uniforms in buffer(n), storage in buffer(8 + n), textures in texture(n) with sampler(n).
     // - Direct3D: uniforms in bn, textures in tn with sn, storage that is only read in t(16 + n), other storage in un.
     //   Attributes have the semantic LOC with their location.
+    // - Vulkan: modules of SPIR-V, with uniforms in set 0, textures with their samplers in set 1 and storage in set 2,
+    //   all at `binding = n`. A module says itself what its function is called. A shader that draws points writes their
+    //   size.
     // - OpenGL: uniform blocks and samplers by their names, storage by `binding = n`, attributes by `location`. The
     //   source has no `#version`: the package writes it, with the precision that OpenGL ES asks for and `gpu_position`,
     //   which takes a position as the other backends have it: y up, and a depth from 0 to 1.
@@ -245,6 +252,17 @@
     عام عرف بدايركت_ثري_دي مرادف direct3d(هذا: الذات، المصدر: &نصي): الذات {
         ليكن المغيرة: متغير الذات = هذا;
         المغيرة.دايركت_ثري_دي := موجود(انسخ_نص(المصدر));
+        أرجع المغيرة;
+    }
+    عام عرف بفولكان مرادف vulkan(هذا: الذات، الرؤوس: &متجه ط8، البكسلات: &متجه ط8): الذات {
+        ليكن المغيرة: متغير الذات = هذا;
+        المغيرة.فولكان := موجود(استنسخ(الرؤوس));
+        المغيرة.فولكان_للبكسلات := استنسخ(البكسلات);
+        أرجع المغيرة;
+    }
+    عام عرف بفولكان_للحساب مرادف vulkan_compute(هذا: الذات، المصدر: &متجه ط8): الذات {
+        ليكن المغيرة: متغير الذات = هذا;
+        المغيرة.فولكان := موجود(استنسخ(المصدر));
         أرجع المغيرة;
     }
     عام عرف بأوبن_جي_إل مرادف opengl(هذا: الذات، الرؤوس: &نصي، البكسلات: &نصي): الذات {

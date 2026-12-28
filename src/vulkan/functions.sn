@@ -1,0 +1,238 @@
+// The functions of Vulkan, at the addresses that its library gives. Those of a device come from `vkGetDeviceProcAddr`,
+// which skips the step that finds the driver at each call (as wgpu-hal does through ash, src/vulkan/adapter).
+استورد المكتبة.واجهة_سي.نص_سي;
+استورد رسوميات.أخطاء;
+استورد رسوميات.ذاكرة;
+استورد رسوميات.مكتبات;
+استورد رسوميات.نداءات;
+
+// The functions of an instance. An address is 0 for those of windows when the driver has none.
+@@اشتق(نسخ، استنساخ)
+عام بنية دوال_مثيل {
+    vkDestroyInstance: ط64،
+    vkEnumeratePhysicalDevices: ط64،
+    vkGetPhysicalDeviceProperties: ط64،
+    vkGetPhysicalDeviceFeatures: ط64،
+    vkGetPhysicalDeviceFormatProperties: ط64،
+    vkGetPhysicalDeviceMemoryProperties: ط64،
+    vkGetPhysicalDeviceQueueFamilyProperties: ط64،
+    vkEnumerateDeviceExtensionProperties: ط64،
+    vkCreateDevice: ط64،
+    vkGetDeviceProcAddr: ط64،
+    vkDestroySurfaceKHR: ط64،
+    vkGetPhysicalDeviceSurfaceSupportKHR: ط64،
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR: ط64،
+    vkGetPhysicalDeviceSurfaceFormatsKHR: ط64،
+    vkGetPhysicalDeviceSurfacePresentModesKHR: ط64،
+    vkCreateXlibSurfaceKHR: ط64،
+    vkCreateWaylandSurfaceKHR: ط64
+}
+
+// The functions of a device. Those of a swapchain are 0 when it cannot draw on windows.
+@@اشتق(نسخ، استنساخ)
+عام بنية دوال_جهاز {
+    vkDestroyDevice: ط64،
+    vkGetDeviceQueue: ط64،
+    vkDeviceWaitIdle: ط64،
+    vkQueueSubmit: ط64،
+    vkAllocateMemory: ط64،
+    vkFreeMemory: ط64،
+    vkMapMemory: ط64،
+    vkCreateBuffer: ط64،
+    vkDestroyBuffer: ط64،
+    vkGetBufferMemoryRequirements: ط64،
+    vkBindBufferMemory: ط64،
+    vkCreateImage: ط64،
+    vkDestroyImage: ط64،
+    vkGetImageMemoryRequirements: ط64،
+    vkBindImageMemory: ط64،
+    vkCreateImageView: ط64،
+    vkDestroyImageView: ط64،
+    vkCreateSampler: ط64،
+    vkDestroySampler: ط64،
+    vkCreateShaderModule: ط64،
+    vkDestroyShaderModule: ط64،
+    vkCreateGraphicsPipelines: ط64،
+    vkCreateComputePipelines: ط64،
+    vkDestroyPipeline: ط64،
+    vkCreatePipelineLayout: ط64،
+    vkDestroyPipelineLayout: ط64،
+    vkCreateDescriptorSetLayout: ط64،
+    vkDestroyDescriptorSetLayout: ط64،
+    vkCreateDescriptorPool: ط64،
+    vkDestroyDescriptorPool: ط64،
+    vkResetDescriptorPool: ط64،
+    vkAllocateDescriptorSets: ط64،
+    vkUpdateDescriptorSets: ط64،
+    vkCreateRenderPass: ط64،
+    vkDestroyRenderPass: ط64،
+    vkCreateFramebuffer: ط64،
+    vkDestroyFramebuffer: ط64،
+    vkCreateCommandPool: ط64،
+    vkDestroyCommandPool: ط64،
+    vkResetCommandPool: ط64،
+    vkAllocateCommandBuffers: ط64،
+    vkBeginCommandBuffer: ط64،
+    vkEndCommandBuffer: ط64،
+    vkCreateFence: ط64،
+    vkDestroyFence: ط64،
+    vkGetFenceStatus: ط64،
+    vkWaitForFences: ط64،
+    vkResetFences: ط64،
+    vkCreateSemaphore: ط64،
+    vkDestroySemaphore: ط64،
+    vkCmdPipelineBarrier: ط64،
+    vkCmdCopyBuffer: ط64،
+    vkCmdCopyBufferToImage: ط64،
+    vkCmdCopyImageToBuffer: ط64،
+    vkCmdBlitImage: ط64،
+    vkCmdBeginRenderPass: ط64،
+    vkCmdEndRenderPass: ط64،
+    vkCmdBindPipeline: ط64،
+    vkCmdBindVertexBuffers: ط64،
+    vkCmdBindIndexBuffer: ط64،
+    vkCmdBindDescriptorSets: ط64،
+    vkCmdSetViewport: ط64،
+    vkCmdSetScissor: ط64،
+    vkCmdSetStencilReference: ط64،
+    vkCmdDraw: ط64،
+    vkCmdDrawIndexed: ط64،
+    vkCmdDispatch: ط64،
+    vkCreateSwapchainKHR: ط64،
+    vkDestroySwapchainKHR: ط64،
+    vkGetSwapchainImagesKHR: ط64،
+    vkAcquireNextImageKHR: ط64،
+    vkQueuePresentKHR: ط64
+}
+
+// Where functions are looked for, and the first that was not there.
+بنية باحث { الدالة: ط64، المقبض: ط64، الناقص: نص }
+
+نفذ باحث {
+    عرف خذ(هذا: &الذات، الاسم: &نصي): ط64 {
+        ليكن البايتات: متجه ط8 = بايتات_منتهية_بصفر_من_نص(استنسخ(الاسم));
+        أرجع ناد2(هذا.الدالة، هذا.المقبض، عنوان_البايتات(&البايتات));
+    }
+
+    عرف خذ_لازمة(هذا: &متغير الذات، الاسم: &نصي): ط64 {
+        ليكن الدالة: ط64 = هذا.خذ(الاسم);
+        إذا (الدالة == 0 && هذا.الناقص == "") { هذا.الناقص := استنسخ(الاسم); };
+        أرجع الدالة;
+    }
+
+    عرف هل_كملت(هذا: &الذات): نتيجة منطقي، خطأ_رسوميات {
+        إذا (هذا.الناقص == "") { أرجع نجح(صواب); };
+        أرجع فشل(خطأ_رسوميات.لا_جهاز(املأ_القالب(&"the Vulkan driver has no %"، &[استنسخ(&هذا.الناقص)])));
+    }
+}
+
+// A function that needs no instance, or 0.
+عام عرف دالة_عامة(المكتبة: &مكتبة_نظام، الاسم: &نصي): ط64 {
+    ليكن د: باحث = { الدالة: المكتبة.عنوان_دالة(&"vkGetInstanceProcAddr")، المقبض: 0، الناقص: "" };
+    أرجع إذا (د.الدالة == 0) { 0 } وإلا { د.خذ(الاسم) };
+}
+
+عام عرف حمل_دوال_مثيل(المكتبة: &مكتبة_نظام، المثيل: ط64): نتيجة دوال_مثيل، خطأ_رسوميات {
+    ليكن د: متغير باحث = { الدالة: المكتبة.عنوان_دالة(&"vkGetInstanceProcAddr")، المقبض: المثيل، الناقص: "" };
+    ليكن الدوال: دوال_مثيل = {
+        vkDestroyInstance: د.خذ_لازمة(&"vkDestroyInstance")،
+        vkEnumeratePhysicalDevices: د.خذ_لازمة(&"vkEnumeratePhysicalDevices")،
+        vkGetPhysicalDeviceProperties: د.خذ_لازمة(&"vkGetPhysicalDeviceProperties")،
+        vkGetPhysicalDeviceFeatures: د.خذ_لازمة(&"vkGetPhysicalDeviceFeatures")،
+        vkGetPhysicalDeviceFormatProperties: د.خذ_لازمة(&"vkGetPhysicalDeviceFormatProperties")،
+        vkGetPhysicalDeviceMemoryProperties: د.خذ_لازمة(&"vkGetPhysicalDeviceMemoryProperties")،
+        vkGetPhysicalDeviceQueueFamilyProperties: د.خذ_لازمة(&"vkGetPhysicalDeviceQueueFamilyProperties")،
+        vkEnumerateDeviceExtensionProperties: د.خذ_لازمة(&"vkEnumerateDeviceExtensionProperties")،
+        vkCreateDevice: د.خذ_لازمة(&"vkCreateDevice")،
+        vkGetDeviceProcAddr: د.خذ_لازمة(&"vkGetDeviceProcAddr")،
+        vkDestroySurfaceKHR: د.خذ(&"vkDestroySurfaceKHR")،
+        vkGetPhysicalDeviceSurfaceSupportKHR: د.خذ(&"vkGetPhysicalDeviceSurfaceSupportKHR")،
+        vkGetPhysicalDeviceSurfaceCapabilitiesKHR: د.خذ(&"vkGetPhysicalDeviceSurfaceCapabilitiesKHR")،
+        vkGetPhysicalDeviceSurfaceFormatsKHR: د.خذ(&"vkGetPhysicalDeviceSurfaceFormatsKHR")،
+        vkGetPhysicalDeviceSurfacePresentModesKHR: د.خذ(&"vkGetPhysicalDeviceSurfacePresentModesKHR")،
+        vkCreateXlibSurfaceKHR: د.خذ(&"vkCreateXlibSurfaceKHR")،
+        vkCreateWaylandSurfaceKHR: د.خذ(&"vkCreateWaylandSurfaceKHR")
+    };
+    د.هل_كملت()?;
+    أرجع نجح(الدوال);
+}
+
+عام عرف حمل_دوال_جهاز(المثيل: &دوال_مثيل، الجهاز: ط64): نتيجة دوال_جهاز، خطأ_رسوميات {
+    ليكن د: متغير باحث = { الدالة: المثيل.vkGetDeviceProcAddr، المقبض: الجهاز، الناقص: "" };
+    ليكن الدوال: دوال_جهاز = {
+        vkDestroyDevice: د.خذ_لازمة(&"vkDestroyDevice")،
+        vkGetDeviceQueue: د.خذ_لازمة(&"vkGetDeviceQueue")،
+        vkDeviceWaitIdle: د.خذ_لازمة(&"vkDeviceWaitIdle")،
+        vkQueueSubmit: د.خذ_لازمة(&"vkQueueSubmit")،
+        vkAllocateMemory: د.خذ_لازمة(&"vkAllocateMemory")،
+        vkFreeMemory: د.خذ_لازمة(&"vkFreeMemory")،
+        vkMapMemory: د.خذ_لازمة(&"vkMapMemory")،
+        vkCreateBuffer: د.خذ_لازمة(&"vkCreateBuffer")،
+        vkDestroyBuffer: د.خذ_لازمة(&"vkDestroyBuffer")،
+        vkGetBufferMemoryRequirements: د.خذ_لازمة(&"vkGetBufferMemoryRequirements")،
+        vkBindBufferMemory: د.خذ_لازمة(&"vkBindBufferMemory")،
+        vkCreateImage: د.خذ_لازمة(&"vkCreateImage")،
+        vkDestroyImage: د.خذ_لازمة(&"vkDestroyImage")،
+        vkGetImageMemoryRequirements: د.خذ_لازمة(&"vkGetImageMemoryRequirements")،
+        vkBindImageMemory: د.خذ_لازمة(&"vkBindImageMemory")،
+        vkCreateImageView: د.خذ_لازمة(&"vkCreateImageView")،
+        vkDestroyImageView: د.خذ_لازمة(&"vkDestroyImageView")،
+        vkCreateSampler: د.خذ_لازمة(&"vkCreateSampler")،
+        vkDestroySampler: د.خذ_لازمة(&"vkDestroySampler")،
+        vkCreateShaderModule: د.خذ_لازمة(&"vkCreateShaderModule")،
+        vkDestroyShaderModule: د.خذ_لازمة(&"vkDestroyShaderModule")،
+        vkCreateGraphicsPipelines: د.خذ_لازمة(&"vkCreateGraphicsPipelines")،
+        vkCreateComputePipelines: د.خذ_لازمة(&"vkCreateComputePipelines")،
+        vkDestroyPipeline: د.خذ_لازمة(&"vkDestroyPipeline")،
+        vkCreatePipelineLayout: د.خذ_لازمة(&"vkCreatePipelineLayout")،
+        vkDestroyPipelineLayout: د.خذ_لازمة(&"vkDestroyPipelineLayout")،
+        vkCreateDescriptorSetLayout: د.خذ_لازمة(&"vkCreateDescriptorSetLayout")،
+        vkDestroyDescriptorSetLayout: د.خذ_لازمة(&"vkDestroyDescriptorSetLayout")،
+        vkCreateDescriptorPool: د.خذ_لازمة(&"vkCreateDescriptorPool")،
+        vkDestroyDescriptorPool: د.خذ_لازمة(&"vkDestroyDescriptorPool")،
+        vkResetDescriptorPool: د.خذ_لازمة(&"vkResetDescriptorPool")،
+        vkAllocateDescriptorSets: د.خذ_لازمة(&"vkAllocateDescriptorSets")،
+        vkUpdateDescriptorSets: د.خذ_لازمة(&"vkUpdateDescriptorSets")،
+        vkCreateRenderPass: د.خذ_لازمة(&"vkCreateRenderPass")،
+        vkDestroyRenderPass: د.خذ_لازمة(&"vkDestroyRenderPass")،
+        vkCreateFramebuffer: د.خذ_لازمة(&"vkCreateFramebuffer")،
+        vkDestroyFramebuffer: د.خذ_لازمة(&"vkDestroyFramebuffer")،
+        vkCreateCommandPool: د.خذ_لازمة(&"vkCreateCommandPool")،
+        vkDestroyCommandPool: د.خذ_لازمة(&"vkDestroyCommandPool")،
+        vkResetCommandPool: د.خذ_لازمة(&"vkResetCommandPool")،
+        vkAllocateCommandBuffers: د.خذ_لازمة(&"vkAllocateCommandBuffers")،
+        vkBeginCommandBuffer: د.خذ_لازمة(&"vkBeginCommandBuffer")،
+        vkEndCommandBuffer: د.خذ_لازمة(&"vkEndCommandBuffer")،
+        vkCreateFence: د.خذ_لازمة(&"vkCreateFence")،
+        vkDestroyFence: د.خذ_لازمة(&"vkDestroyFence")،
+        vkGetFenceStatus: د.خذ_لازمة(&"vkGetFenceStatus")،
+        vkWaitForFences: د.خذ_لازمة(&"vkWaitForFences")،
+        vkResetFences: د.خذ_لازمة(&"vkResetFences")،
+        vkCreateSemaphore: د.خذ_لازمة(&"vkCreateSemaphore")،
+        vkDestroySemaphore: د.خذ_لازمة(&"vkDestroySemaphore")،
+        vkCmdPipelineBarrier: د.خذ_لازمة(&"vkCmdPipelineBarrier")،
+        vkCmdCopyBuffer: د.خذ_لازمة(&"vkCmdCopyBuffer")،
+        vkCmdCopyBufferToImage: د.خذ_لازمة(&"vkCmdCopyBufferToImage")،
+        vkCmdCopyImageToBuffer: د.خذ_لازمة(&"vkCmdCopyImageToBuffer")،
+        vkCmdBlitImage: د.خذ_لازمة(&"vkCmdBlitImage")،
+        vkCmdBeginRenderPass: د.خذ_لازمة(&"vkCmdBeginRenderPass")،
+        vkCmdEndRenderPass: د.خذ_لازمة(&"vkCmdEndRenderPass")،
+        vkCmdBindPipeline: د.خذ_لازمة(&"vkCmdBindPipeline")،
+        vkCmdBindVertexBuffers: د.خذ_لازمة(&"vkCmdBindVertexBuffers")،
+        vkCmdBindIndexBuffer: د.خذ_لازمة(&"vkCmdBindIndexBuffer")،
+        vkCmdBindDescriptorSets: د.خذ_لازمة(&"vkCmdBindDescriptorSets")،
+        vkCmdSetViewport: د.خذ_لازمة(&"vkCmdSetViewport")،
+        vkCmdSetScissor: د.خذ_لازمة(&"vkCmdSetScissor")،
+        vkCmdSetStencilReference: د.خذ_لازمة(&"vkCmdSetStencilReference")،
+        vkCmdDraw: د.خذ_لازمة(&"vkCmdDraw")،
+        vkCmdDrawIndexed: د.خذ_لازمة(&"vkCmdDrawIndexed")،
+        vkCmdDispatch: د.خذ_لازمة(&"vkCmdDispatch")،
+        vkCreateSwapchainKHR: د.خذ(&"vkCreateSwapchainKHR")،
+        vkDestroySwapchainKHR: د.خذ(&"vkDestroySwapchainKHR")،
+        vkGetSwapchainImagesKHR: د.خذ(&"vkGetSwapchainImagesKHR")،
+        vkAcquireNextImageKHR: د.خذ(&"vkAcquireNextImageKHR")،
+        vkQueuePresentKHR: د.خذ(&"vkQueuePresentKHR")
+    };
+    د.هل_كملت()?;
+    أرجع نجح(الدوال);
+}

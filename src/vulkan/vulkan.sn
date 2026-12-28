@@ -1,0 +1,10 @@
+// Vulkan, through the library that finds the driver of the card.
+module records { ar: سجلات };
+module functions { ar: دوال };
+module values { ar: قيم };
+module memory { ar: ذاكرة_البطاقة };
+module device { ar: جهاز_فولكان };
+module modules { ar: وحدات };
+module commands { ar: أوامر };
+module swapchain { ar: سلاسل };
+module vulkan_backend { ar: خلفية_فولكان };

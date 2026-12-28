@@ -1,0 +1,6 @@
+#version 450
+// The values of the tests. The bytes beside it are made by `glslangValidator -V --target-env vulkan1.1 -o values.comp.spv values.comp`.
+layout(local_size_x = 4) in;
+layout(std430, set = 2, binding = 0) buffer Values { uint values[]; };
+
+void main() { values[gl_GlobalInvocationID.x] = values[gl_GlobalInvocationID.x] * 3u + 1u; }

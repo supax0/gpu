@@ -12,11 +12,12 @@
 
 </div>
 
-Gives SultanC programs the graphics card through a small, safe interface that is the same over Metal, Direct3D 11 and OpenGL. On it is a 2D renderer that draws what the package `graphics` draws in memory: rectangles, borders, shadows, paths, images and text. Above that is what games need: sprites, a camera and matrices.
+Gives SultanC programs the graphics card through a small, safe interface that is the same over Metal, Direct3D 11, Vulkan and OpenGL. On it is a 2D renderer that draws what the package `graphics` draws in memory: rectangles, borders, shadows, paths, images and text. Above that is what games need: sprites, a camera and matrices.
 
 ## Features
 
-- Three backends, chosen when the program runs, each opening the library of the system by itself: Metal on macOS, Direct3D 11 on Windows, and OpenGL 3.3 or OpenGL ES 3 through EGL on Linux and FreeBSD
+- Four backends, chosen when the program runs, each opening the library of the system by itself: Metal on macOS, Direct3D 11 on Windows, Vulkan 1.1 and later on Linux and FreeBSD, and there OpenGL 3.3 or OpenGL ES 3 through EGL for old cards
+- A program may name the backend it wants. When it names none, those of the system are tried in order
 - A program starts on a machine without a card or its library, and gets an error that says what each backend answered, so that it can draw in memory instead
 - Drawing in a window from the handles of the system, with resizing, the scale of the screen, and waiting for the refresh or not; or in a texture without a window, whose pixels are read back
 - Buffers, textures, samplers, shaders and pipelines, each with one owner that frees it once: cube and array textures, mip levels, updates of a part, multisampling, depth and stencil
@@ -66,11 +67,12 @@ supax add gpu
 ## Notes
 
 - Drawing is for one thread: a device and all that is made on it belong to its thread, and on macOS that is the first thread when a window has a surface.
-- Shaders are not translated from one language to another. A program gives the source of each backend it wants, and a backend without one returns an error that says so.
-- A shader for OpenGL is written without its version line, which the package adds. It gives the place of a vertex to the function `gpu_position`, which the package adds too, so that the top and the depth are as in the other two backends.
+- Shaders are not translated from one language to another. A program gives the source of each backend it wants, and a backend without one returns an error that says so. A program on Linux that gives only the source of OpenGL names OpenGL when it opens the device.
+- A shader for Vulkan is modules of SPIR-V that were compiled before, with uniforms in set 0, textures with their samplers in set 1 and storage in set 2. The number of the binding is that of the slot.
+- A shader for OpenGL is written without its version line, which the package adds. It gives the place of a vertex to the function `gpu_position`, which the package adds too, so that the top and the depth are as in the other backends.
 - Depth goes from 0 to 1, and the first row of every texture is the top, on every system.
 - Window handles are pointers from outside that cannot be checked, so the names of the functions that take them start with `unchecked`. A program must keep the window open as long as its surface lives.
-- On Wayland the window must be made with the system's `libwayland`, from which EGL takes its two pointers.
+- On Wayland the window must be made with the system's `libwayland`, from which Vulkan and EGL take the two pointers.
 - When a device is lost, all that was made on it is gone. The renderer drops what it kept for the old device with `forget_device`, and then draws on the new one.
 - The renderer draws only on a target that has the size of the frame in pixels and one sample. Its smooth edges are computed, not taken from multisampling.
 - A rounded clip has a smooth edge when it is the only one and is upright. A second rounded clip, a turned clip and a clip by a path use the stencil, and their edges are hard.
@@ -79,14 +81,15 @@ supax add gpu
 - Images that are cut or turned have hard edges.
 - The values of indices are not checked against the vertex buffer, since that means reading every buffer.
 - Computing with OpenGL needs 4.3 or OpenGL ES 3.1. The limits of the device tell whether it can compute.
-- This version has no Vulkan, no textures that are three-dimensional, compressed or written by shaders, no indirect draws, no blending whose factors differ between targets, no GLX, and no OpenGL on Windows and macOS.
+- A Vulkan that runs in the processor is opened only when the program allows it, and, unless it is named, only after the other backends have failed.
+- This version has no textures that are three-dimensional, compressed or written by shaders, no indirect draws, no blending whose factors differ between targets, no GLX, and no OpenGL on Windows and macOS.
 - The uniforms of a shader are written with each draw, up to 4096 bytes. Larger ones go into a buffer.
 
 ## Dependencies
 
 Installed automatically: [graphics](https://github.com/supax0/graphics), [text_layout](https://github.com/supax0/text_layout)
 
-From the system: Metal and QuartzCore on macOS, d3d11 and d3dcompiler_47 on Windows, and libEGL on Linux and FreeBSD. They are opened when the program runs, and are not needed to build it.
+From the system: Metal and QuartzCore on macOS, d3d11 and d3dcompiler_47 on Windows, and libvulkan or libEGL on Linux and FreeBSD. They are opened when the program runs, and are not needed to build it.
 
 ## License
 

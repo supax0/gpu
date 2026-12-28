@@ -71,6 +71,13 @@ jobs:
           sultanc --version
           supax --version
 
+      # Drivers that draw in the processor, so that the tests of the card run.
+      - name: Drivers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
+
       - name: Format
         run: supax fmt --check
 

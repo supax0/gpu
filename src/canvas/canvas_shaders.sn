@@ -1,4 +1,5 @@
-// The shaders of the painter, in the languages of Metal, Direct3D and OpenGL. All say the same.
+// The shaders of the painter, in the languages of Metal, Direct3D and OpenGL, and for Vulkan in `shaders`. All
+// say the same.
 //
 // - The distance to a rounded rectangle and the soft edge of a path: NanoVG (nanovg_gl 599 to 617).
 // - The shadow, a rounded rectangle through a Gaussian: vello (vello_shaders, fine 718 to 727 and 1185 to 1235).
@@ -35,6 +36,7 @@
         .مع_نسيج(1، &"image_page"، نوع_نسيج.ثنائي()، نوع_عينة.لون())
         .بميتال(&مستطيلات_ميتال)
         .بدايركت_ثري_دي(&مستطيلات_دايركت_ثري_دي)
+        .بفولكان(&ضمن_بايتات!(«shaders/rectangles.vert.spv»)، &ضمن_بايتات!(«shaders/rectangles.frag.spv»))
         .بأوبن_جي_إل(&رؤوس_مستطيلات_أوبن_جي_إل، &بكسلات_مستطيلات_أوبن_جي_إل);
 }
 
@@ -45,6 +47,7 @@
         .مع_نسيج(0، &"image_page"، نوع_نسيج.ثنائي()، نوع_عينة.لون())
         .بميتال(&مسارات_ميتال)
         .بدايركت_ثري_دي(&مسارات_دايركت_ثري_دي)
+        .بفولكان(&ضمن_بايتات!(«shaders/paths.vert.spv»)، &ضمن_بايتات!(«shaders/paths.frag.spv»))
         .بأوبن_جي_إل(&رؤوس_مسارات_أوبن_جي_إل، &بكسلات_مسارات_أوبن_جي_إل);
 }
 

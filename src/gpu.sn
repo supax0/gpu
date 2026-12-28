@@ -30,6 +30,7 @@ module pass { ar: تمريرات };
 module resource { ar: موارد };
 module silent { ar: صامت };
 module state { ar: حالات };
+module vulkan { ar: فولكان };
 module window { ar: نوافذ };
 
 عام استورد رسوميات.أخطاء;

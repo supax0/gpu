@@ -82,12 +82,34 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-Khronos registries (numbers and signatures of EGL, OpenGL and OpenGL ES)
-------------------------------------------------------------------------
+SDL (the memory of the card, the states of its images, and how cards are ranked in Vulkan)
+------------------------------------------------------------------------------------------
+
+Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+Khronos registries (numbers, records and signatures of Vulkan, EGL, OpenGL and OpenGL ES)
+-----------------------------------------------------------------------------------------
 
 Copyright 2013-2026 The Khronos Group Inc. (the headers and the registry of OpenGL and OpenGL ES, under the MIT License)
 Copyright 2007-2020 The Khronos Group Inc. (the headers of EGL, under the Apache License 2.0, whose text is with
 glutin below)
+Copyright 2015-2026 The Khronos Group Inc. (the headers of Vulkan, under the same Apache License 2.0)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

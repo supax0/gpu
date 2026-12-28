@@ -1,0 +1,629 @@
+// The records that Vulkan reads and writes, in the order and with the names of the headers of Khronos (vulkan_core.h,
+// vulkan_xlib.h and vulkan_wayland.h of version 1.4.372): the lines are theirs. A record inside another that only holds
+// numbers is written out in it, with the name of both. Pointers and handles are numbers of 64 bits.
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_تطبيق {
+    sType: ط32،
+    pNext: ط64،
+    pApplicationName: ط64،
+    applicationVersion: ط32،
+    pEngineName: ط64،
+    engineVersion: ط32،
+    apiVersion: ط32
+}   // VkApplicationInfo, vulkan_core 3498
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مثيل {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    pApplicationInfo: ط64،
+    enabledLayerCount: ط32،
+    ppEnabledLayerNames: ط64،
+    enabledExtensionCount: ط32،
+    ppEnabledExtensionNames: ط64
+}   // VkInstanceCreateInfo, vulkan_core 3522
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_طابور {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    queueFamilyIndex: ط32،
+    queueCount: ط32،
+    pQueuePriorities: ط64
+}   // VkDeviceQueueCreateInfo, vulkan_core 3744
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_جهاز {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    queueCreateInfoCount: ط32،
+    pQueueCreateInfos: ط64،
+    enabledLayerCount: ط32،
+    ppEnabledLayerNames: ط64،
+    enabledExtensionCount: ط32،
+    ppEnabledExtensionNames: ط64،
+    pEnabledFeatures: ط64
+}   // VkDeviceCreateInfo, vulkan_core 3753
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_سطح_إكس11 { sType: ط32، pNext: ط64، flags: ط32، dpy: ط64، window: ط64 }   // VkXlibSurfaceCreateInfoKHR, vulkan_xlib 30
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_سطح_ويلاند { sType: ط32، pNext: ط64، flags: ط32، display: ط64، surface: ط64 }   // VkWaylandSurfaceCreateInfoKHR, vulkan_wayland 30
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية قدرات_سطح {
+    minImageCount: ط32،
+    maxImageCount: ط32،
+    currentExtent_width: ط32،
+    currentExtent_height: ط32،
+    minImageExtent_width: ط32،
+    minImageExtent_height: ط32،
+    maxImageExtent_width: ط32،
+    maxImageExtent_height: ط32،
+    maxImageArrayLayers: ط32،
+    supportedTransforms: ط32،
+    currentTransform: ط32،
+    supportedCompositeAlpha: ط32،
+    supportedUsageFlags: ط32
+}   // VkSurfaceCapabilitiesKHR, vulkan_core 8819
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية صيغة_سطح { format: ط32، colorSpace: ط32 }   // VkSurfaceFormatKHR, vulkan_core 8832
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_سلسلة {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    surface: ط64،
+    minImageCount: ط32،
+    imageFormat: ط32،
+    imageColorSpace: ط32،
+    imageExtent_width: ط32،
+    imageExtent_height: ط32،
+    imageArrayLayers: ط32،
+    imageUsage: ط32،
+    imageSharingMode: ط32،
+    queueFamilyIndexCount: ط32،
+    pQueueFamilyIndices: ط64،
+    preTransform: ط32،
+    compositeAlpha: ط32،
+    presentMode: ط32،
+    clipped: ط32،
+    oldSwapchain: ط64
+}   // VkSwapchainCreateInfoKHR, vulkan_core 8913
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_عرض {
+    sType: ط32،
+    pNext: ط64،
+    waitSemaphoreCount: ط32،
+    pWaitSemaphores: ط64،
+    swapchainCount: ط32،
+    pSwapchains: ط64،
+    pImageIndices: ط64،
+    pResults: ط64
+}   // VkPresentInfoKHR, vulkan_core 8934
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية طلب_ذاكرة { sType: ط32، pNext: ط64، allocationSize: ط64، memoryTypeIndex: ط32 }   // VkMemoryAllocateInfo, vulkan_core 3800
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حاجة_ذاكرة { size: ط64، alignment: ط64، memoryTypeBits: ط32 }   // VkMemoryRequirements, vulkan_core 3807
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مخزن {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    size: ط64،
+    usage: ط32،
+    sharingMode: ط32،
+    queueFamilyIndexCount: ط32،
+    pQueueFamilyIndices: ط64
+}   // VkBufferCreateInfo, vulkan_core 3904
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_صورة {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    imageType: ط32،
+    format: ط32،
+    extent_width: ط32،
+    extent_height: ط32،
+    extent_depth: ط32،
+    mipLevels: ط32،
+    arrayLayers: ط32،
+    samples: ط32،
+    tiling: ط32،
+    usage: ط32،
+    sharingMode: ط32،
+    queueFamilyIndexCount: ط32،
+    pQueueFamilyIndices: ط64،
+    initialLayout: ط32
+}   // VkImageCreateInfo, vulkan_core 3915
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية مدى_صورة {
+    aspectMask: ط32،
+    baseMipLevel: ط32،
+    levelCount: ط32،
+    baseArrayLayer: ط32،
+    layerCount: ط32
+}   // VkImageSubresourceRange, vulkan_core 3948
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_منظر {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    image: ط64،
+    viewType: ط32،
+    format: ط32،
+    components_r: ط32،
+    components_g: ط32،
+    components_b: ط32،
+    components_a: ط32،
+    subresourceRange: مدى_صورة
+}   // VkImageViewCreateInfo, vulkan_core 3956
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مأخذ {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    magFilter: ط32،
+    minFilter: ط32،
+    mipmapMode: ط32،
+    addressModeU: ط32،
+    addressModeV: ط32،
+    addressModeW: ط32،
+    mipLodBias: ع32،
+    anisotropyEnable: ط32،
+    maxAnisotropy: ع32،
+    compareEnable: ط32،
+    compareOp: ط32،
+    minLod: ع32،
+    maxLod: ع32،
+    borderColor: ط32،
+    unnormalizedCoordinates: ط32
+}   // VkSamplerCreateInfo, vulkan_core 4157
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية نسخة_مخزن { srcOffset: ط64، dstOffset: ط64، size: ط64 }   // VkBufferCopy, vulkan_core 4000
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية طبقات_صورة { aspectMask: ط32، mipLevel: ط32، baseArrayLayer: ط32، layerCount: ط32 }   // VkImageSubresourceLayers, vulkan_core 4006
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية نسخة_مخزن_وصورة {
+    bufferOffset: ط64،
+    bufferRowLength: ط32،
+    bufferImageHeight: ط32،
+    imageSubresource: طبقات_صورة،
+    imageOffset_x: ص32،
+    imageOffset_y: ص32،
+    imageOffset_z: ص32،
+    imageExtent_width: ط32،
+    imageExtent_height: ط32،
+    imageExtent_depth: ط32
+}   // VkBufferImageCopy, vulkan_core 4013
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية نسخة_بمقياس {
+    srcSubresource: طبقات_صورة،
+    srcOffsets0_x: ص32،
+    srcOffsets0_y: ص32،
+    srcOffsets0_z: ص32،
+    srcOffsets1_x: ص32،
+    srcOffsets1_y: ص32،
+    srcOffsets1_z: ص32،
+    dstSubresource: طبقات_صورة،
+    dstOffsets0_x: ص32،
+    dstOffsets0_y: ص32،
+    dstOffsets0_z: ص32،
+    dstOffsets1_x: ص32،
+    dstOffsets1_y: ص32،
+    dstOffsets1_z: ص32
+}   // VkImageBlit, vulkan_core 4522
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حاجز_ذاكرة { sType: ط32، pNext: ط64، srcAccessMask: ط32، dstAccessMask: ط32 }   // VkMemoryBarrier, vulkan_core 4055
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حاجز_صورة {
+    sType: ط32،
+    pNext: ط64،
+    srcAccessMask: ط32،
+    dstAccessMask: ط32،
+    oldLayout: ط32،
+    newLayout: ط32،
+    srcQueueFamilyIndex: ط32،
+    dstQueueFamilyIndex: ط32،
+    image: ط64،
+    subresourceRange: مدى_صورة
+}   // VkImageMemoryBarrier, vulkan_core 4042
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مرفق {
+    flags: ط32،
+    format: ط32،
+    samples: ط32،
+    loadOp: ط32،
+    storeOp: ط32،
+    stencilLoadOp: ط32،
+    stencilStoreOp: ط32،
+    initialLayout: ط32،
+    finalLayout: ط32
+}   // VkAttachmentDescription, vulkan_core 4436
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية مرجع_مرفق { attachment: ط32، layout: ط32 }   // VkAttachmentReference, vulkan_core 4448
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مرحلة_تمريرة {
+    flags: ط32،
+    pipelineBindPoint: ط32،
+    inputAttachmentCount: ط32،
+    pInputAttachments: ط64،
+    colorAttachmentCount: ط32،
+    pColorAttachments: ط64،
+    pResolveAttachments: ط64،
+    pDepthStencilAttachment: ط64،
+    preserveAttachmentCount: ط32،
+    pPreserveAttachments: ط64
+}   // VkSubpassDescription, vulkan_core 4475
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_تمريرة {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    attachmentCount: ط32،
+    pAttachments: ط64،
+    subpassCount: ط32،
+    pSubpasses: ط64،
+    dependencyCount: ط32،
+    pDependencies: ط64
+}   // VkRenderPassCreateInfo, vulkan_core 4488
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_إطار {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    renderPass: ط64،
+    attachmentCount: ط32،
+    pAttachments: ط64،
+    width: ط32،
+    height: ط32،
+    layers: ط32
+}   // VkFramebufferCreateInfo, vulkan_core 4453
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية بداية_تمريرة {
+    sType: ط32،
+    pNext: ط64،
+    renderPass: ط64،
+    framebuffer: ط64،
+    renderArea: مستطيل_فولكان،
+    clearValueCount: ط32،
+    pClearValues: ط64
+}   // VkRenderPassBeginInfo, vulkan_core 4537
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_وحدة_مظلل { sType: ط32، pNext: ط64، flags: ط32، codeSize: ط64، pCode: ط64 }   // VkShaderModuleCreateInfo, vulkan_core 4092
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مرحلة {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    stage: ط32،
+    shader: ط64،
+    pName: ط64،
+    pSpecializationInfo: ط64
+}   // VkPipelineShaderStageCreateInfo, vulkan_core 4121
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية ربط_رؤوس { binding: ط32، stride: ط32، inputRate: ط32 }   // VkVertexInputBindingDescription, vulkan_core 4291
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية خاصية_فولكان { location: ط32، binding: ط32، format: ط32، offset: ط32 }   // VkVertexInputAttributeDescription, vulkan_core 4284
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_الرؤوس {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    vertexBindingDescriptionCount: ط32،
+    pVertexBindingDescriptions: ط64،
+    vertexAttributeDescriptionCount: ط32،
+    pVertexAttributeDescriptions: ط64
+}   // VkPipelineVertexInputStateCreateInfo, vulkan_core 4394
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_الأوليات { sType: ط32، pNext: ط64، flags: ط32، topology: ط32، primitiveRestartEnable: ط32 }   // VkPipelineInputAssemblyStateCreateInfo, vulkan_core 4351
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_المنفذ {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    viewportCount: ط32،
+    pViewports: ط64،
+    scissorCount: ط32،
+    pScissors: ط64
+}   // VkPipelineViewportStateCreateInfo, vulkan_core 4404
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_التنقيط {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    depthClampEnable: ط32،
+    rasterizerDiscardEnable: ط32،
+    polygonMode: ط32،
+    cullMode: ط32،
+    frontFace: ط32،
+    depthBiasEnable: ط32،
+    depthBiasConstantFactor: ع32،
+    depthBiasClamp: ع32،
+    depthBiasSlopeFactor: ع32،
+    lineWidth: ع32
+}   // VkPipelineRasterizationStateCreateInfo, vulkan_core 4371
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_العينات {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    rasterizationSamples: ط32،
+    sampleShadingEnable: ط32،
+    minSampleShading: ع32،
+    pSampleMask: ط64،
+    alphaToCoverageEnable: ط32،
+    alphaToOneEnable: ط32
+}   // VkPipelineMultisampleStateCreateInfo, vulkan_core 4359
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وجه_استنسل_فولكان {
+    failOp: ط32،
+    passOp: ط32،
+    depthFailOp: ط32،
+    compareOp: ط32،
+    compareMask: ط32،
+    writeMask: ط32،
+    reference: ط32
+}   // VkStencilOpState, vulkan_core 4274
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_العمق_فولكان {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    depthTestEnable: ط32،
+    depthWriteEnable: ط32،
+    depthCompareOp: ط32،
+    depthBoundsTestEnable: ط32،
+    stencilTestEnable: ط32،
+    front: وجه_استنسل_فولكان،
+    back: وجه_استنسل_فولكان،
+    minDepthBounds: ع32،
+    maxDepthBounds: ع32
+}   // VkPipelineDepthStencilStateCreateInfo, vulkan_core 4328
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية مزج_مرفق {
+    blendEnable: ط32،
+    srcColorBlendFactor: ط32،
+    dstColorBlendFactor: ط32،
+    colorBlendOp: ط32،
+    srcAlphaBlendFactor: ط32،
+    dstAlphaBlendFactor: ط32،
+    alphaBlendOp: ط32،
+    colorWriteMask: ط32
+}   // VkPipelineColorBlendAttachmentState, vulkan_core 4306
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_المزج {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    logicOpEnable: ط32،
+    logicOp: ط32،
+    attachmentCount: ط32،
+    pAttachments: ط64،
+    blendConstants0: ع32،
+    blendConstants1: ع32،
+    blendConstants2: ع32،
+    blendConstants3: ع32
+}   // VkPipelineColorBlendStateCreateInfo, vulkan_core 4317
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية حالة_متغيرة { sType: ط32، pNext: ط64، flags: ط32، dynamicStateCount: ط32، pDynamicStates: ط64 }   // VkPipelineDynamicStateCreateInfo, vulkan_core 4343
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_خط {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    stageCount: ط32،
+    pStages: ط64،
+    pVertexInputState: ط64،
+    pInputAssemblyState: ط64،
+    pTessellationState: ط64،
+    pViewportState: ط64،
+    pRasterizationState: ط64،
+    pMultisampleState: ط64،
+    pDepthStencilState: ط64،
+    pColorBlendState: ط64،
+    pDynamicState: ط64،
+    layout: ط64،
+    renderPass: ط64،
+    subpass: ط32،
+    basePipelineHandle: ط64،
+    basePipelineIndex: ص32
+}   // VkGraphicsPipelineCreateInfo, vulkan_core 4414
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_خط_حساب {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    stage: وصف_مرحلة،
+    layout: ط64،
+    basePipelineHandle: ط64،
+    basePipelineIndex: ص32
+}   // VkComputePipelineCreateInfo, vulkan_core 4131
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_تخطيط_خط {
+    sType: ط32،
+    pNext: ط64،
+    flags: ط32،
+    setLayoutCount: ط32،
+    pSetLayouts: ط64،
+    pushConstantRangeCount: ط32،
+    pPushConstantRanges: ط64
+}   // VkPipelineLayoutCreateInfo, vulkan_core 4147
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية ربط_مجموعة {
+    binding: ط32،
+    descriptorType: ط32،
+    descriptorCount: ط32،
+    stageFlags: ط32،
+    pImmutableSamplers: ط64
+}   // VkDescriptorSetLayoutBinding, vulkan_core 4224
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_تخطيط_مجموعة { sType: ط32، pNext: ط64، flags: ط32، bindingCount: ط32، pBindings: ط64 }   // VkDescriptorSetLayoutCreateInfo, vulkan_core 4232
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية سعة_خزان { kind: ط32، descriptorCount: ط32 }   // VkDescriptorPoolSize, vulkan_core 4202
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_خزان { sType: ط32، pNext: ط64، flags: ط32، maxSets: ط32، poolSizeCount: ط32، pPoolSizes: ط64 }   // VkDescriptorPoolCreateInfo, vulkan_core 4207
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية طلب_مجموعة { sType: ط32، pNext: ط64، descriptorPool: ط64، descriptorSetCount: ط32، pSetLayouts: ط64 }   // VkDescriptorSetAllocateInfo, vulkan_core 4216
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية معلومات_مخزن { buffer: ط64، offset: ط64، range: ط64 }   // VkDescriptorBufferInfo, vulkan_core 4190
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية معلومات_صورة { sampler: ط64، imageView: ط64، imageLayout: ط32 }   // VkDescriptorImageInfo, vulkan_core 4196
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية كتابة_مجموعة {
+    sType: ط32،
+    pNext: ط64،
+    dstSet: ط64،
+    dstBinding: ط32،
+    dstArrayElement: ط32،
+    descriptorCount: ط32،
+    descriptorType: ط32،
+    pImageInfo: ط64،
+    pBufferInfo: ط64،
+    pTexelBufferView: ط64
+}   // VkWriteDescriptorSet, vulkan_core 4240
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_مجمع_أوامر { sType: ط32، pNext: ط64، flags: ط32، queueFamilyIndex: ط32 }   // VkCommandPoolCreateInfo, vulkan_core 3967
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية طلب_أوامر { sType: ط32، pNext: ط64، commandPool: ط64، level: ط32، commandBufferCount: ط32 }   // VkCommandBufferAllocateInfo, vulkan_core 3974
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية بداية_أوامر { sType: ط32، pNext: ط64، flags: ط32، pInheritanceInfo: ط64 }   // VkCommandBufferBeginInfo, vulkan_core 3993
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_تسليم {
+    sType: ط32،
+    pNext: ط64،
+    waitSemaphoreCount: ط32،
+    pWaitSemaphores: ط64،
+    pWaitDstStageMask: ط64،
+    commandBufferCount: ط32،
+    pCommandBuffers: ط64،
+    signalSemaphoreCount: ط32،
+    pSignalSemaphores: ط64
+}   // VkSubmitInfo, vulkan_core 3780
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية منفذ_فولكان { x: ع32، y: ع32، width: ع32، height: ع32، minDepth: ع32، maxDepth: ع32 }   // VkViewport, vulkan_core 4297
+
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية مستطيل_فولكان { offset_x: ص32، offset_y: ص32، extent_width: ط32، extent_height: ط32 }   // VkRect2D, vulkan_core 3449
+
+// VkSemaphoreCreateInfo and VkFenceCreateInfo, vulkan_core 3889 and 3883.
+@@اشتق(نسخ، استنساخ)
+@@تمثيل(C)
+عام بنية وصف_إشارة { sType: ط32، pNext: ط64، flags: ط32 }
